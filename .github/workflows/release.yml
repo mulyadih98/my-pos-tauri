@@ -81,9 +81,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Init Tauri Android & enable HTTP LAN + Camera permission
+      - name: Init Tauri Android, permissions (HTTP LAN + Camera + Bluetooth) & native printer bridge
         run: |
           npm run tauri -- android init --ci
+          cp src-tauri/android-src/BluetoothPrinterBridge.kt src-tauri/gen/android/app/src/main/java/com/bagol234/mypos/
+          cp src-tauri/android-src/MainActivity.kt src-tauri/gen/android/app/src/main/java/com/bagol234/mypos/
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
 
@@ -98,12 +100,21 @@ jobs:
           if app is not None:
               app.set(f"{{{ANDROID_NS}}}usesCleartextTraffic", "true")
 
-          cam = "android.permission.CAMERA"
-          perms = [p.get(f"{{{ANDROID_NS}}}name") for p in root.findall("uses-permission")]
-          if cam not in perms:
-              el = ET.Element("uses-permission")
-              el.set(f"{{{ANDROID_NS}}}name", cam)
-              root.insert(0, el)
+          existing_perms = {p.get(f"{{{ANDROID_NS}}}name") for p in root.findall("uses-permission")}
+          needed = [
+              ("android.permission.CAMERA", {}),
+              ("android.permission.BLUETOOTH", {"maxSdkVersion": "30"}),
+              ("android.permission.BLUETOOTH_ADMIN", {"maxSdkVersion": "30"}),
+              ("android.permission.BLUETOOTH_CONNECT", {}),
+              ("android.permission.BLUETOOTH_SCAN", {"usesPermissionFlags": "neverForLocation"}),
+          ]
+          for perm, attrs in needed:
+              if perm not in existing_perms:
+                  el = ET.Element("uses-permission")
+                  el.set(f"{{{ANDROID_NS}}}name", perm)
+                  for ak, av in attrs.items():
+                      el.set(f"{{{ANDROID_NS}}}{ak}", av)
+                  root.insert(0, el)
 
           tree.write(path, encoding="utf-8", xml_declaration=True)
           print("=== Patched AndroidManifest.xml ===")

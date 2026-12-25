@@ -13,15 +13,112 @@ const PRINTER_SERVICES = [
 let connectedBluetoothDevice: any = null;
 let writeCharacteristic: any = null;
 
+// --- Native Android Bluetooth Classic Bridge (Tauri APK) ---
+const SAVED_ANDROID_PRINTER_KEY = "mypos_android_bt_printer";
+
+interface SavedAndroidPrinter {
+  name: string;
+  address: string;
+}
+
+interface AndroidPrinterNative {
+  isAvailable(): boolean;
+  isConnected(): boolean;
+  getConnectedName(): string;
+  getConnectedAddress(): string;
+  pickAndConnect(callbackId: string): void;
+  connectAddress(callbackId: string, address: string): void;
+  disconnect(): void;
+  printBase64(callbackId: string, b64: string, fallbackAddress: string): void;
+}
+
+function getAndroidBridge(): AndroidPrinterNative | null {
+  if (typeof window === "undefined") return null;
+  const bridge = (window as any).AndroidPrinter as AndroidPrinterNative | undefined;
+  if (bridge && typeof bridge.isAvailable === "function" && bridge.isAvailable()) {
+    return bridge;
+  }
+  return null;
+}
+
+function getSavedAndroidPrinter(): SavedAndroidPrinter | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(SAVED_ANDROID_PRINTER_KEY);
+    return raw ? (JSON.parse(raw) as SavedAndroidPrinter) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveAndroidPrinter(printer: SavedAndroidPrinter | null) {
+  if (typeof localStorage === "undefined") return;
+  if (printer) {
+    localStorage.setItem(SAVED_ANDROID_PRINTER_KEY, JSON.stringify(printer));
+  } else {
+    localStorage.removeItem(SAVED_ANDROID_PRINTER_KEY);
+  }
+}
+
+const pendingAndroidCallbacks = new Map<string, (res: any) => void>();
+
+if (typeof window !== "undefined") {
+  (window as any).__resolveAndroidPrinter = (callbackId: string, jsonStr: string) => {
+    const resolver = pendingAndroidCallbacks.get(callbackId);
+    if (!resolver) return;
+    pendingAndroidCallbacks.delete(callbackId);
+    try {
+      resolver(JSON.parse(jsonStr));
+    } catch {
+      resolver({ success: false, error: "Invalid response from Android printer bridge." });
+    }
+  };
+}
+
+function callAndroidBridge(invoke: (callbackId: string) => void): Promise<any> {
+  return new Promise((resolve) => {
+    const id = "bt_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    pendingAndroidCallbacks.set(id, resolve);
+    try {
+      invoke(id);
+    } catch (err: any) {
+      pendingAndroidCallbacks.delete(id);
+      resolve({ success: false, error: err?.message || "Bridge error" });
+    }
+  });
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
 export function isBluetoothSupported(): boolean {
+  if (getAndroidBridge()) return true;
   return typeof navigator !== "undefined" && "bluetooth" in navigator;
 }
 
 export function isDirectPrinterConnected(): boolean {
+  const android = getAndroidBridge();
+  if (android) {
+    return Boolean(android.isConnected() || getSavedAndroidPrinter()?.address);
+  }
   return Boolean(connectedBluetoothDevice && connectedBluetoothDevice.gatt?.connected && writeCharacteristic);
 }
 
 export function getConnectedPrinterName(): string | null {
+  const android = getAndroidBridge();
+  if (android) {
+    const liveName = android.getConnectedName();
+    if (liveName) return liveName;
+    const saved = getSavedAndroidPrinter();
+    if (saved) return `${saved.name} (Auto-Reconnect)`;
+    return null;
+  }
   if (isDirectPrinterConnected()) {
     return connectedBluetoothDevice?.name || "Printer Bluetooth";
   }
@@ -29,9 +126,19 @@ export function getConnectedPrinterName(): string | null {
 }
 
 /**
- * Hubungkan browser ke printer Bluetooth Direct
+ * Hubungkan aplikasi ke printer Bluetooth Direct (Native Android SPP atau Web Bluetooth)
  */
 export async function connectDirectPrinter(): Promise<{ success: boolean; name?: string; error?: string }> {
+  const android = getAndroidBridge();
+  if (android) {
+    const res = await callAndroidBridge((id) => android.pickAndConnect(id));
+    if (res?.success && res.address) {
+      saveAndroidPrinter({ name: res.name || "Printer Bluetooth", address: res.address });
+      return { success: true, name: res.name || "Printer Bluetooth" };
+    }
+    return { success: false, error: res?.error || "Gagal menghubungkan printer Bluetooth Android." };
+  }
+
   if (!isBluetoothSupported()) {
     return {
       success: false,
@@ -117,6 +224,12 @@ export async function connectDirectPrinter(): Promise<{ success: boolean; name?:
 }
 
 export async function disconnectDirectPrinter(): Promise<void> {
+  const android = getAndroidBridge();
+  if (android) {
+    android.disconnect();
+    saveAndroidPrinter(null);
+    return;
+  }
   if (connectedBluetoothDevice && connectedBluetoothDevice.gatt?.connected) {
     try {
       connectedBluetoothDevice.gatt.disconnect();
@@ -146,6 +259,17 @@ function formatTwoColumns(left: string, right: string, maxCols: number = 32): st
  * Kirim buffer byte ke printer Bluetooth dalam potongan kecil (chunks)
  */
 async function sendBytesToPrinter(bytes: Uint8Array): Promise<void> {
+  const android = getAndroidBridge();
+  if (android) {
+    const saved = getSavedAndroidPrinter();
+    const b64 = bytesToBase64(bytes);
+    const res = await callAndroidBridge((id) => android.printBase64(id, b64, saved?.address || ""));
+    if (!res?.success) {
+      throw new Error(res?.error || "Gagal mencetak via Bluetooth Android.");
+    }
+    return;
+  }
+
   if (!writeCharacteristic) {
     throw new Error("Printer tidak terhubung.");
   }

@@ -1,0 +1,10 @@
+package com.bagol234.mypos
+
+import android.webkit.WebView
+
+class MainActivity : TauriActivity() {
+    override fun onWebViewCreate(webView: WebView) {
+        super.onWebViewCreate(webView)
+        webView.addJavascriptInterface(BluetoothPrinterBridge(this, webView), "AndroidPrinter")
+    }
+}
