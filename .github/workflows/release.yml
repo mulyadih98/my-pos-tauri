@@ -90,12 +90,23 @@ jobs:
             sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />|' "$MANIFEST"
           fi
 
-      - name: Build Android APK (aarch64)
-        run: npm run tauri -- android build --apk true --target aarch64
+      - name: Build & sign Android APK (aarch64)
+        run: |
+          npm run tauri -- android build --apk --target aarch64 --ci
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)
+          echo "Found APK: $UNSIGNED"
+          keytool -genkeypair -v -keystore /tmp/mypos.jks -storepass mypos123 -keypass mypos123 \
+            -alias mypos -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=MY POS, OU=Local, O=MY POS, L=ID, ST=ID, C=ID"
+          "$BT/zipalign" -v -p 4 "$UNSIGNED" /tmp/aligned.apk
+          "$BT/apksigner" sign --ks /tmp/mypos.jks --ks-pass pass:mypos123 --key-pass pass:mypos123 \
+            --out my-pos-android-aarch64.apk /tmp/aligned.apk
+          ls -lh my-pos-android-aarch64.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: my-pos-android-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: my-pos-android-aarch64.apk
           if-no-files-found: warn
