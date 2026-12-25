@@ -440,7 +440,7 @@ export function KasbonTable({
 
       {/* Modal Kartu Kasbon (Ledger Rinci Belanja & Pembayaran) */}
       <Dialog open={isKartuOpen} onOpenChange={setIsKartuOpen}>
-        <DialogContent className="max-w-2xl p-6">
+        <DialogContent className="w-[95vw] max-w-[95vw] sm:max-w-2xl p-4 sm:p-6 max-h-[90dvh] overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
           <DialogHeader className="pb-3 border-b">
             <DialogTitle className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-lg">

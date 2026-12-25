@@ -599,7 +599,7 @@ export function PromoTable({ data, products }: PromoTableProps) {
               <Plus className="w-4 h-4" /> Tambah Promo Baru
             </Button>
           </DialogTrigger>
-          <DialogContent className="!max-w-4xl w-[95vw] md:w-[850px] p-6 max-h-[90vh] overflow-y-auto">
+          <DialogContent className="w-[95vw] max-w-[95vw] sm:!max-w-4xl md:w-[850px] p-4 sm:p-6 max-h-[90dvh] overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
             <DialogHeader className="pb-2 border-b">
               <DialogTitle className="flex items-center gap-2 text-xl">
                 <Gift className="w-5 h-5 text-primary" /> Tambah Program Promo Baru
@@ -796,7 +796,7 @@ export function PromoTable({ data, products }: PromoTableProps) {
 
       {/* Dialog Edit Promo (Spacious dengan Search & Scan Barcode) */}
       <Dialog open={!!editingPromo} onOpenChange={(open) => !open && setEditingPromo(null)}>
-        <DialogContent className="!max-w-4xl w-[95vw] md:w-[850px] p-6 max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] max-w-[95vw] sm:!max-w-4xl md:w-[850px] p-4 sm:p-6 max-h-[90dvh] overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
           <DialogHeader className="pb-2 border-b">
             <DialogTitle className="flex items-center gap-2 text-xl">
               <Edit className="w-5 h-5 text-primary" /> Edit Program Promo

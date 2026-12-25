@@ -108,6 +108,27 @@ jobs:
           tree.write(path, encoding="utf-8", xml_declaration=True)
           print("=== Patched AndroidManifest.xml ===")
           print(open(path).read())
+
+          # Disable Android 15 (API 35) forced edge-to-edge so WebView stays cleanly
+          # between status bar and navigation bar (no clock/notch/nav-bar overlap).
+          import glob
+          for tpath in glob.glob("src-tauri/gen/android/app/src/main/res/values*/themes.xml"):
+              ttree = ET.parse(tpath)
+              troot = ttree.getroot()
+              for style in troot.findall("style"):
+                  existing = {item.get("name"): item for item in style.findall("item")}
+                  for k, v in [
+                      ("android:windowOptOutEdgeToEdgeEnforcement", "true"),
+                      ("android:fitsSystemWindows", "true"),
+                  ]:
+                      if k in existing:
+                          existing[k].text = v
+                      else:
+                          el = ET.SubElement(style, "item", {"name": k})
+                          el.text = v
+              ttree.write(tpath, encoding="utf-8", xml_declaration=True)
+              print(f"=== Patched {tpath} ===")
+              print(open(tpath).read())
           PY
 
       - name: Build & sign Android APK (aarch64)

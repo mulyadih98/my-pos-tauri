@@ -178,7 +178,7 @@ export function StokOpnameTable({ data, products }: StokOpnameTableProps) {
 
       {/* Dialog Detail Rincian Opname */}
       <Dialog open={!!viewingOpname} onOpenChange={(open) => !open && setViewingOpname(null)}>
-        <DialogContent className="max-w-3xl p-6">
+        <DialogContent className="w-[95vw] max-w-[95vw] sm:max-w-3xl p-4 sm:p-6 max-h-[90dvh] overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
           <DialogHeader className="pb-3 border-b">
             <DialogTitle className="text-lg font-bold flex items-center gap-2">
               <ClipboardList className="w-5 h-5 text-primary" /> Rincian Penyesuaian #{viewingOpname?.kodeOpname}

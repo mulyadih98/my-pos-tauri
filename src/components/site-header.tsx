@@ -16,14 +16,14 @@ export function SiteHeader() {
     return last.charAt(0).toUpperCase() + last.slice(1);
   };
   return (
-    <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
-      <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
-        <SidebarTrigger className="-ml-1" />
+    <header className="sticky top-0 z-30 flex min-h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:min-h-(--header-height)">
+      <div className="flex w-full items-center gap-2 px-3 py-1.5 md:gap-1 md:px-4 md:py-0 lg:gap-2 lg:px-6">
+        <SidebarTrigger className="size-10 shrink-0 rounded-lg border bg-muted/50 md:-ml-1 md:size-7 md:border-0 md:bg-transparent [&_svg]:size-5 md:[&_svg]:size-4" />
         <Separator
           orientation="vertical"
-          className="mx-2 data-[orientation=vertical]:h-4"
+          className="mx-1 md:mx-2 data-[orientation=vertical]:h-4"
         />
-        <h1 className="text-base font-medium">{getTitle()}</h1>
+        <h1 className="truncate text-base font-medium">{getTitle()}</h1>
       </div>
     </header>
   );

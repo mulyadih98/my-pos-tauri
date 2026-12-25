@@ -169,7 +169,7 @@ export function PembelianTable({ data, suppliers, products }: PembelianTableProp
 
       {/* Dialog Detail Rincian Faktur */}
       <Dialog open={!!viewingPembelian} onOpenChange={(open) => !open && setViewingPembelian(null)}>
-        <DialogContent className="max-w-2xl p-6">
+        <DialogContent className="w-[95vw] max-w-[95vw] sm:max-w-2xl p-4 sm:p-6 max-h-[90dvh] overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
           <DialogHeader className="pb-3 border-b">
             <div className="flex items-center justify-between">
               <DialogTitle className="text-lg font-bold flex items-center gap-2">

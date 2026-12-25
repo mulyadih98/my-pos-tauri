@@ -42,7 +42,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       <AppSidebar variant="inset" currentUser={user} />
       <SidebarInset>
         <SiteHeader />
-        <div className="flex flex-1 flex-col min-w-0">
+        <div className="flex flex-1 flex-col min-w-0 pb-[env(safe-area-inset-bottom)]">
           <div className="@container/main flex flex-1 flex-col min-w-0">{children}</div>
         </div>
       </SidebarInset>

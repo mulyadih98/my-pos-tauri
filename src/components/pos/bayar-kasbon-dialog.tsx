@@ -359,7 +359,7 @@ export function BayarKasbonDialog({
                 variant="outline"
                 onClick={() => setSelectedKasbon(null)}
                 disabled={isSubmitting}
-                className="h-9 text-xs"
+                className="h-10 sm:h-9 text-xs w-full sm:w-auto shrink-0"
               >
                 Ganti Pelanggan
               </Button>
@@ -367,7 +367,7 @@ export function BayarKasbonDialog({
                 type="button"
                 onClick={handleProcessPayment}
                 disabled={isSubmitting || jumlahBayar <= 0}
-                className="h-9 text-xs font-bold gap-1.5 flex-1 shadow-sm"
+                className="h-10 sm:h-9 text-xs font-bold gap-1.5 w-full sm:w-auto sm:flex-1 shrink-0 shadow-sm"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 {isSubmitting ? "Menyimpan..." : "Bayar & Cetak Struk"}

@@ -108,6 +108,52 @@ function SidebarProvider({
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [toggleSidebar])
 
+  // Adds left-edge swipe gesture to open/close mobile sidebar.
+  React.useEffect(() => {
+    if (!isMobile) return
+    let startX = 0
+    let startY = 0
+    let trackingOpen = false
+    let trackingClose = false
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      const touch = e.touches[0]
+      const target = e.target as HTMLElement | null
+      if (!openMobile && target?.closest('[role="dialog"]')) return
+
+      startX = touch.clientX
+      startY = touch.clientY
+      trackingOpen = !openMobile && startX <= 56
+      trackingClose = openMobile
+    }
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!trackingOpen && !trackingClose) return
+      const touch = e.changedTouches[0]
+      if (!touch) return
+      const dx = touch.clientX - startX
+      const dy = touch.clientY - startY
+
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (trackingOpen && dx > 0) {
+          setOpenMobile(true)
+        } else if (trackingClose && dx < 0) {
+          setOpenMobile(false)
+        }
+      }
+      trackingOpen = false
+      trackingClose = false
+    }
+
+    window.addEventListener("touchstart", onTouchStart, { passive: true })
+    window.addEventListener("touchend", onTouchEnd, { passive: true })
+    return () => {
+      window.removeEventListener("touchstart", onTouchStart)
+      window.removeEventListener("touchend", onTouchEnd)
+    }
+  }, [isMobile, openMobile, setOpenMobile])
+
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
   const state = open ? "expanded" : "collapsed"
@@ -198,7 +244,9 @@ function Sidebar({
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="flex h-full w-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+            {children}
+          </div>
         </SheetContent>
       </Sheet>
     )

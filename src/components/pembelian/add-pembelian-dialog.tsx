@@ -201,7 +201,7 @@ export function AddPembelianDialog({ suppliers, products }: AddPembelianDialogPr
           <PackagePlus className="w-4 h-4" /> Catat Stok Masuk / Faktur
         </Button>
       </DialogTrigger>
-      <DialogContent className="!max-w-4xl w-[95vw] md:w-[900px] p-6 max-h-[92vh] overflow-y-auto">
+      <DialogContent className="w-[95vw] max-w-[95vw] sm:!max-w-4xl md:w-[900px] p-4 sm:p-6 max-h-[92dvh] overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
         <DialogHeader className="pb-3 border-b">
           <DialogTitle className="flex items-center gap-2 text-xl">
             <PackagePlus className="w-5 h-5 text-primary" /> Penerimaan Barang / Stok Masuk
