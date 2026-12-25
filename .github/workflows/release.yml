@@ -67,14 +67,16 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
 
-      - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK
+      - name: Configure preinstalled Android SDK & install NDK
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> $GITHUB_ENV
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMGR=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          echo "Using sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          "$SDKMGR" --sdk_root="$SDK_ROOT" "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Install frontend dependencies
         run: npm install --legacy-peer-deps
@@ -83,14 +85,12 @@ jobs:
         run: |
           npm run tauri -- android init --ci
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
-          # Enable HTTP cleartext for offline local LAN backend (http://192.168.x.x:8080)
           sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
-          # Add CAMERA permission for barcode scanner if missing
           if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
             sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />|' "$MANIFEST"
           fi
 
-      - name: Build Android APK (universal debug/unsigned release)
+      - name: Build Android APK (aarch64)
         run: npm run tauri -- android build --apk true --target aarch64
 
       - name: Upload Android APK
