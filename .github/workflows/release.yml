@@ -84,11 +84,31 @@ jobs:
       - name: Init Tauri Android & enable HTTP LAN + Camera permission
         run: |
           npm run tauri -- android init --ci
-          MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
-          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
-            sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />|' "$MANIFEST"
-          fi
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          path = "src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+          ANDROID_NS = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ANDROID_NS)
+
+          tree = ET.parse(path)
+          root = tree.getroot()
+
+          app = root.find("application")
+          if app is not None:
+              app.set(f"{{{ANDROID_NS}}}usesCleartextTraffic", "true")
+
+          cam = "android.permission.CAMERA"
+          perms = [p.get(f"{{{ANDROID_NS}}}name") for p in root.findall("uses-permission")]
+          if cam not in perms:
+              el = ET.Element("uses-permission")
+              el.set(f"{{{ANDROID_NS}}}name", cam)
+              root.insert(0, el)
+
+          tree.write(path, encoding="utf-8", xml_declaration=True)
+          print("=== Patched AndroidManifest.xml ===")
+          print(open(path).read())
+          PY
 
       - name: Build & sign Android APK (aarch64)
         run: |
