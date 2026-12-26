@@ -142,9 +142,9 @@ jobs:
               print(open(tpath).read())
           PY
 
-      - name: Build & sign Android APK (aarch64)
+      - name: Build & sign Universal Android APK (aarch64 + armv7)
         run: |
-          npm run tauri -- android build --apk --target aarch64 --ci
+          npm run tauri -- android build --apk --target aarch64 armv7 --ci
           BT="$ANDROID_HOME/build-tools/35.0.0"
           UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)
           echo "Found APK: $UNSIGNED"
@@ -153,12 +153,12 @@ jobs:
             -dname "CN=MY POS, OU=Local, O=MY POS, L=ID, ST=ID, C=ID"
           "$BT/zipalign" -v -p 4 "$UNSIGNED" /tmp/aligned.apk
           "$BT/apksigner" sign --ks /tmp/mypos.jks --ks-pass pass:mypos123 --key-pass pass:mypos123 \
-            --out my-pos-android-aarch64.apk /tmp/aligned.apk
-          ls -lh my-pos-android-aarch64.apk
+            --out my-pos-android-universal.apk /tmp/aligned.apk
+          ls -lh my-pos-android-universal.apk
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: my-pos-android-apk
-          path: my-pos-android-aarch64.apk
+          path: my-pos-android-universal.apk
           if-no-files-found: warn
