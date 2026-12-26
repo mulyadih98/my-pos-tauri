@@ -81,11 +81,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Init Tauri Android, permissions (HTTP LAN + Camera + Bluetooth) & native printer bridge
+      - name: Init Tauri Android, permissions (HTTP LAN + Camera + Bluetooth) & native bridges
         run: |
           npm run tauri -- android init --ci
-          cp src-tauri/android-src/BluetoothPrinterBridge.kt src-tauri/gen/android/app/src/main/java/com/bagol234/mypos/
-          cp src-tauri/android-src/MainActivity.kt src-tauri/gen/android/app/src/main/java/com/bagol234/mypos/
+          cp src-tauri/android-src/*.kt src-tauri/gen/android/app/src/main/java/com/bagol234/mypos/
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
 

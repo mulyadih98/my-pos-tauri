@@ -33,6 +33,7 @@ import {
   ImportBarangItem,
 } from "@/app/actions/barang";
 import { toast } from "sonner";
+import { saveFileBytes } from "@/lib/android-native";
 
 interface ParsedRow {
   rowNum: number;
@@ -136,11 +137,25 @@ export function ImportBarangDialog() {
     XLSX.utils.book_append_sheet(wb, ws, "Template Barang");
 
     if (format === "xlsx") {
-      XLSX.writeFile(wb, "template_import_barang.xlsx");
-      toast.success("Template Excel (.xlsx) berhasil diunduh.");
+      const out = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+      const res = saveFileBytes(
+        "template_import_barang.xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        out
+      );
+      if (res.success) {
+        toast.success(`Template Excel tersimpan (${res.savedAs || "template_import_barang.xlsx"}).`);
+      } else {
+        toast.error(res.error || "Gagal menyimpan template Excel.");
+      }
     } else {
-      XLSX.writeFile(wb, "template_import_barang.csv", { bookType: "csv" });
-      toast.success("Template CSV (.csv) berhasil diunduh.");
+      const csvStr = XLSX.write(wb, { type: "string", bookType: "csv" }) as string;
+      const res = saveFileBytes("template_import_barang.csv", "text/csv;charset=utf-8", csvStr);
+      if (res.success) {
+        toast.success(`Template CSV tersimpan (${res.savedAs || "template_import_barang.csv"}).`);
+      } else {
+        toast.error(res.error || "Gagal menyimpan template CSV.");
+      }
     }
   };
 

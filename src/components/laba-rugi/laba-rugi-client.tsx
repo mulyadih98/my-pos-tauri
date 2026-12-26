@@ -43,6 +43,7 @@ import {
   Legend,
 } from "recharts";
 import { toast } from "sonner";
+import { printCurrentPage, saveFileBytes } from "@/lib/android-native";
 
 interface LabaRugiClientProps {
   initialData: LabaRugiReportData;
@@ -136,20 +137,21 @@ export function LabaRugiClient({ initialData }: LabaRugiClientProps) {
     ]);
 
     const csvContent = [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `Laba_Rugi_${data.period.startDate}_sd_${data.period.endDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Laporan berhasil diunduh dalam format CSV!");
+    const filename = `Laba_Rugi_${data.period.startDate}_sd_${data.period.endDate}.csv`;
+    const res = saveFileBytes(filename, "text/csv;charset=utf-8", csvContent);
+    if (res.success) {
+      toast.success(`Laporan CSV tersimpan (${res.savedAs || filename})!`);
+    } else {
+      toast.error(res.error || "Gagal mengunduh laporan CSV.");
+    }
   };
 
   // Cetak Dokumen Laporan
   const handlePrint = () => {
-    window.print();
+    const res = printCurrentPage(`Laporan_Laba_Rugi_${data.period.startDate}_sd_${data.period.endDate}`);
+    if (!res.success) {
+      toast.error(res.error || "Gagal membuka dialog cetak.");
+    }
   };
 
   return (
