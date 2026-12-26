@@ -32,7 +32,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { UserSession } from "@/lib/auth";
-import { InstallPwaButton } from "@/components/pwa/install-pwa-button";
 import { AppLogo } from "@/components/brand/app-logo";
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
@@ -177,7 +176,6 @@ export function AppSidebar({ currentUser, ...props }: AppSidebarProps) {
         <NavMain items={visibleNavItems} />
       </SidebarContent>
       <SidebarFooter className="gap-2 p-2">
-        <InstallPwaButton />
         <NavUser user={userData} />
       </SidebarFooter>
     </Sidebar>
