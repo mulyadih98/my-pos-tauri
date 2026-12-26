@@ -9,6 +9,7 @@ export interface ImportBarangItem {
   hargaBeli?: number;
   kategori?: string;
   supplier?: string;
+  satuan?: string;
   unit?: string;
   hargaRetail?: number;
   hargaMember?: number;
@@ -16,12 +17,15 @@ export interface ImportBarangItem {
 }
 
 export interface ImportBarangOptions {
+  onDuplicate?: 'skip' | 'update';
   skipDuplicates?: boolean;
+  revalidateAfter?: boolean;
 }
 
 export interface ImportBarangResult {
   success: boolean;
   created: number;
+  updated: number;
   skipped: number;
   errors: string[];
 }
@@ -59,28 +63,29 @@ export async function revalidateBarangPages() {
 
 export async function importBarangBatch(
   items: ImportBarangItem[],
-  _options?: ImportBarangOptions
+  options?: ImportBarangOptions
 ): Promise<ImportBarangResult> {
-  let created = 0;
-  let skipped = 0;
-  const errors: string[] = [];
-  for (const item of items) {
-    try {
-      await apiFetch('/api/v1/barang', {
-        method: 'POST',
-        body: JSON.stringify({
-          kode: item.kode,
-          nama: item.nama,
-          stok: item.stok ?? 0,
-          hargaBeli: item.hargaBeli ?? 0,
-        }),
-      });
-      created++;
-    } catch (err) {
-      skipped++;
-      errors.push(`${item.kode}: ${err instanceof Error ? err.message : 'error'}`);
-    }
+  const onDuplicate = options?.onDuplicate || (options?.skipDuplicates === false ? 'update' : 'skip');
+  const payload = items.map((it) => ({
+    kode: it.kode,
+    nama: it.nama,
+    kategori: it.kategori || null,
+    satuan: it.satuan || it.unit || 'Pcs',
+    supplier: it.supplier || null,
+    stok: it.stok ?? 0,
+    hargaBeli: it.hargaBeli ?? 0,
+    hargaRetail: it.hargaRetail ?? 0,
+    hargaMember: it.hargaMember ?? it.hargaRetail ?? 0,
+    konversi: it.konversi ?? 1,
+  }));
+
+  const res = await apiFetch<ImportBarangResult>('/api/v1/barang/import', {
+    method: 'POST',
+    body: JSON.stringify({ items: payload, onDuplicate }),
+  });
+
+  if (options?.revalidateAfter !== false) {
+    notifyRefresh();
   }
-  notifyRefresh();
-  return { success: true, created, skipped, errors };
+  return res;
 }
