@@ -1,6 +1,6 @@
 declare const __APP_VERSION__: string | undefined;
 
-const GITHUB_REPO = 'mulyadih98/my-pos-tauri';
+const GITHUB_REPO = 'mulyadih98/my-pos-releases.';
 const RELEASES_LATEST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
 interface AndroidUpdaterBridge {

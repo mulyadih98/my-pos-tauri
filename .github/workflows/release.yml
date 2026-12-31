@@ -250,10 +250,19 @@ jobs:
         with:
           path: release-assets
 
-      - name: Publish GitHub Release
+      - name: Publish Public GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          repository: mulyadih98/my-pos-releases.
+          token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          tag_name: ${{ github.ref_name }}
+          name: MY POS ${{ github.ref_name }}
+          body: |
+            Rilis resmi **MY POS ${{ github.ref_name }}** untuk Android, Windows, dan Linux.
+
+            - **Android:** download `my-pos-android-universal.apk` (atau update langsung dari menu Pengaturan → Pembaruan Aplikasi).
+            - **Windows:** download file `*-setup.exe` atau `.msi`.
+            - **Linux:** download file `.deb` atau `.AppImage`.
           files: |
             release-assets/my-pos-android-apk/*.apk
             release-assets/my-pos-windows/*.exe
