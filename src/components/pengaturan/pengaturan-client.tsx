@@ -183,19 +183,32 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
 
       {/* Kotak Struk Thermal */}
       <div
-        className={`mx-auto bg-white text-black p-4 rounded-xl shadow-md border font-mono text-[11px] leading-tight select-none transition-all ${
+        className={`mx-auto bg-white text-black p-4 rounded-xl shadow-md border font-mono leading-tight select-none transition-all ${
           settings.ukuranKertas === "58mm"
             ? "max-w-[280px]"
             : settings.ukuranKertas === "75mm"
             ? "max-w-[320px]"
             : "max-w-[360px]"
         }`}
-        style={{ fontFamily: "'Courier New', Courier, monospace", color: "#000000" }}
+        style={{
+          fontFamily: "'Courier New', Courier, monospace",
+          color: "#000000",
+          fontSize:
+            settings.receiptFontSize === "sm"
+              ? "9.5px"
+              : settings.receiptFontSize === "lg"
+              ? "13px"
+              : settings.receiptFontSize === "xl"
+              ? "15px"
+              : "11px",
+        }}
       >
         <div className="text-center space-y-0.5 mb-2">
-          <p className="font-black text-sm uppercase tracking-wider">{settings.namaToko}</p>
-          {settings.alamat && <p className="text-[10px]">{settings.alamat}</p>}
-          {settings.telepon && <p className="text-[10px]">Telp/WA: {settings.telepon}</p>}
+          <p className="font-black uppercase tracking-wider" style={{ fontSize: "1.25em" }}>
+            {settings.namaToko}
+          </p>
+          {settings.alamat && <p style={{ fontSize: "0.9em" }}>{settings.alamat}</p>}
+          {settings.telepon && <p style={{ fontSize: "0.9em" }}>Telp/WA: {settings.telepon}</p>}
         </div>
 
         <div className="text-center font-bold my-1 text-[10px]">
@@ -228,7 +241,7 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
 
         {/* Dummy Items dengan Simulasi Jarak Baris Langsung */}
         <div
-          className={`text-[11px] ${
+          className={`${
             settings.itemLineSpacing === "loose"
               ? "space-y-2.5 divide-y divide-dashed divide-black/40"
               : (settings.itemLineSpacing || "normal") === "normal"
@@ -241,7 +254,7 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
               <span>Indomie Goreng 85g</span>
               <span>Rp 7.000</span>
             </div>
-            <div className="text-[9.5px] mt-0.5">2 Pcs x Rp 3.500</div>
+            <div className="mt-0.5" style={{ fontSize: "0.86em" }}>2 Pcs x Rp 3.500</div>
           </div>
 
           <div className={settings.itemLineSpacing === "loose" ? "pt-2" : ""}>
@@ -545,6 +558,44 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
                           Jarak jauh dengan garis pemisah jelas.
                         </p>
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Ukuran Font Struk Cetak */}
+                  <div className="space-y-2 pt-2 border-t">
+                    <div className="flex items-center justify-between">
+                      <Label className="font-semibold text-sm">Ukuran Font Struk Cetak</Label>
+                      <span className="text-xs text-muted-foreground font-mono">Print Font Size</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {[
+                        { id: "sm" as const, label: "Kecil", desc: "Hemat baris" },
+                        { id: "md" as const, label: "Normal", desc: "Standar (Default)" },
+                        { id: "lg" as const, label: "Besar", desc: "Lebih jelas/tebal" },
+                        { id: "xl" as const, label: "Sangat Besar", desc: "Ekstra besar" },
+                      ].map((opt) => {
+                        const isSelected = (settings.receiptFontSize || "md") === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setSettings({ ...settings, receiptFontSize: opt.id })}
+                            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                              isSelected
+                                ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
+                                : "border-border hover:bg-muted/50"
+                            }`}
+                          >
+                            <div className="font-bold flex items-center gap-1.5 text-xs">
+                              <span>{opt.label}</span>
+                              {isSelected && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-primary ml-auto shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-1">{opt.desc}</p>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 

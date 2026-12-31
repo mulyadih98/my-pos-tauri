@@ -83,8 +83,23 @@ export function generateThermalReceiptHtml(
 
   // Lebar kontainer: 58mm -> 48mm, 75mm -> 65mm, 80mm -> 72mm
   const printWidth = width === "58mm" ? "48mm" : width === "75mm" ? "65mm" : "72mm";
-  const fontSize = width === "58mm" ? "11px" : width === "75mm" ? "11.5px" : "12px";
-  const titleSize = width === "58mm" ? "14px" : width === "75mm" ? "15px" : "16px";
+  const fontScaleOffset =
+    settings.receiptFontSize === "sm"
+      ? -1.5
+      : settings.receiptFontSize === "lg"
+      ? 2
+      : settings.receiptFontSize === "xl"
+      ? 4
+      : 0;
+  const baseFontPx =
+    (width === "58mm" ? 11 : width === "75mm" ? 11.5 : 12) + fontScaleOffset;
+  const fontSize = `${baseFontPx}px`;
+  const titleSize = `${baseFontPx + 3.5}px`;
+  const storeInfoSize = `${Math.max(8.5, baseFontPx - 1)}px`;
+  const metaSize = `${Math.max(9, baseFontPx - 0.5)}px`;
+  const detailSize = `${Math.max(8.5, baseFontPx - 1.5)}px`;
+  const grandTotalSize = `${baseFontPx + 2}px`;
+  const footerSize = `${Math.max(8.5, baseFontPx - 1.5)}px`;
 
   // Pengaturan jarak baris belanja
   let itemMargin = "6px 0 7px 0";
@@ -173,7 +188,7 @@ export function generateThermalReceiptHtml(
             margin: 0 0 2px 0;
           }
           .store-info {
-            font-size: 10px;
+            font-size: ${storeInfoSize};
             margin: 1px 0;
           }
           .divider {
@@ -187,7 +202,7 @@ export function generateThermalReceiptHtml(
           .meta-row {
             display: flex;
             justify-content: space-between;
-            font-size: 10.5px;
+            font-size: ${metaSize};
             margin-bottom: 2px;
           }
           .item-row {
@@ -212,7 +227,7 @@ export function generateThermalReceiptHtml(
           .item-detail {
             display: flex;
             justify-content: space-between;
-            font-size: 9.5px;
+            font-size: ${detailSize};
             margin-top: ${detailMarginTop};
           }
           .bonus-tag {
@@ -227,13 +242,13 @@ export function generateThermalReceiptHtml(
             margin: 2px 0;
           }
           .grand-total {
-            font-size: ${is58 ? "13px" : "14px"};
+            font-size: ${grandTotalSize};
             font-weight: 900;
             margin: 3px 0;
           }
           .footer-section {
             margin-top: 6px;
-            font-size: 9.5px;
+            font-size: ${footerSize};
             text-align: center;
             white-space: pre-line;
           }
@@ -292,7 +307,7 @@ export function generateThermalReceiptHtml(
               <span>${data.metodePembayaran || "TUNAI"}</span>
             </div>
             ${data.referensiPembayaran ? `
-            <div class="total-row" style="font-size: 9.5px;">
+            <div class="total-row" style="font-size: ${detailSize};">
               <span>No. Ref:</span>
               <span>${data.referensiPembayaran}</span>
             </div>` : ""}
@@ -306,7 +321,7 @@ export function generateThermalReceiptHtml(
               <span>${(data.saldoHutangAkhir ?? 0) === 0 ? "LUNAS" : "BELUM LUNAS"}</span>
             </div>
             ${data.catatan ? `
-            <div class="total-row" style="font-size: 9.5px; font-style: italic;">
+            <div class="total-row" style="font-size: ${detailSize}; font-style: italic;">
               <span>Catatan:</span>
               <span>${data.catatan}</span>
             </div>` : ""}
@@ -355,7 +370,7 @@ export function generateThermalReceiptHtml(
               <span>${data.metodePembayaran || "TUNAI"}</span>
             </div>
             ${data.referensiPembayaran ? `
-            <div class="total-row" style="font-size: 9.5px;">
+            <div class="total-row" style="font-size: ${detailSize};">
               <span>No. Ref:</span>
               <span>${data.referensiPembayaran}</span>
             </div>` : ""}
@@ -375,11 +390,11 @@ export function generateThermalReceiptHtml(
               <span>Rp ${data.saldoHutangAkhir.toLocaleString("id-ID")}</span>
             </div>` : ""}
             ${data.jatuhTempo ? `
-            <div class="total-row" style="font-size: 9.5px;">
+            <div class="total-row" style="font-size: ${detailSize};">
               <span>Jatuh Tempo:</span>
               <span>${typeof data.jatuhTempo === "string" ? data.jatuhTempo : new Date(data.jatuhTempo).toLocaleDateString("id-ID")}</span>
             </div>` : ""}
-            <div class="text-center" style="margin-top: 10px; font-size: 9.5px;">
+            <div class="text-center" style="margin-top: 10px; font-size: ${detailSize};">
               <p>Tanda Tangan Pelanggan,</p>
               <div style="margin-top: 25px;">( ${data.namaPelanggan || (data.member ? data.member.nama : "....................")} )</div>
             </div>` : data.potongKembalian && data.potongKembalian > 0 ? `
@@ -400,7 +415,7 @@ export function generateThermalReceiptHtml(
               <span>Rp ${data.kembali.toLocaleString("id-ID")}</span>
             </div>
             ${data.saldoHutangAkhir !== undefined ? `
-            <div class="total-row" style="font-weight: 700; font-size: 10px;">
+            <div class="total-row" style="font-weight: 700; font-size: ${storeInfoSize};">
               <span>SISA SALDO HUTANG:</span>
               <span>Rp ${data.saldoHutangAkhir.toLocaleString("id-ID")}</span>
             </div>` : ""}` : (data.metodePembayaran === "TUNAI" || !data.metodePembayaran) ? `

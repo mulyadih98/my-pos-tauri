@@ -228,14 +228,25 @@ export function ReceiptModal({
         {/* Preview Struk Monokrom Bersih */}
         <div className="flex-1 overflow-y-auto px-1 py-1">
           <div
-            className={`mx-auto bg-white text-black p-3.5 rounded-lg border font-mono text-[11px] leading-tight select-none ${
+            className={`mx-auto bg-white text-black p-3.5 rounded-lg border font-mono leading-tight select-none ${
               selectedWidth === "58mm"
                 ? "max-w-[270px]"
                 : selectedWidth === "75mm"
                 ? "max-w-[310px]"
                 : "max-w-[340px]"
             }`}
-            style={{ fontFamily: "'Courier New', Courier, monospace", color: "#000000" }}
+            style={{
+              fontFamily: "'Courier New', Courier, monospace",
+              color: "#000000",
+              fontSize:
+                storeSettings.receiptFontSize === "sm"
+                  ? "9.5px"
+                  : storeSettings.receiptFontSize === "lg"
+                  ? "13px"
+                  : storeSettings.receiptFontSize === "xl"
+                  ? "15px"
+                  : "11px",
+            }}
           >
             <div className="text-center space-y-0.5">
               <p className="font-black text-sm uppercase tracking-wider">{storeSettings.namaToko}</p>

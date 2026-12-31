@@ -6,6 +6,8 @@ export interface StoreSettings {
   ukuranKertas: "58mm" | "75mm" | "80mm";
   // Pengaturan Jarak Baris Item Struk Belanja
   itemLineSpacing?: "compact" | "normal" | "loose";
+  // Pengaturan Ukuran Font Struk Cetak
+  receiptFontSize?: "sm" | "md" | "lg" | "xl";
   // Dialog Pilihan Kuantitas & Satuan saat Input Barang
   confirmItemQtyDialog?: boolean;
   // Pengaturan Layar Kasir (UI) Lokal Perangkat
@@ -21,6 +23,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   footerPesan: "Terima Kasih Atas Kunjungan Anda\nBarang yang sudah dibeli tidak dapat ditukar",
   ukuranKertas: "58mm",
   itemLineSpacing: "normal",
+  receiptFontSize: "md",
   confirmItemQtyDialog: true,
   uiFontSize: "md",
   uiFontWeight: "normal",

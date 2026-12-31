@@ -291,7 +291,19 @@ async function sendBytesToPrinter(bytes: Uint8Array): Promise<void> {
  * Buat perintah ESC/POS biner untuk struk transaksi
  */
 function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings): Uint8Array {
-  const maxCols = settings.ukuranKertas === "80mm" ? 48 : settings.ukuranKertas === "75mm" ? 42 : 32;
+  const receiptFont = settings.receiptFontSize || "md";
+  const maxCols =
+    receiptFont === "sm"
+      ? settings.ukuranKertas === "80mm"
+        ? 64
+        : settings.ukuranKertas === "75mm"
+        ? 54
+        : 42
+      : settings.ukuranKertas === "80mm"
+      ? 48
+      : settings.ukuranKertas === "75mm"
+      ? 42
+      : 32;
   const divider = "-".repeat(maxCols) + "\n";
 
   const encoder = new TextEncoder();
@@ -303,20 +315,41 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
     for (const b of encoded) buffer.push(b);
   };
 
+  // Helper mode font body sesuai pengaturan receiptFontSize
+  const applyBodyFont = () => {
+    if (receiptFont === "sm") {
+      addBytes(0x1B, 0x4D, 0x01); // Font B (kecil)
+      addBytes(0x1B, 0x21, 0x01); // Font B normal
+      addBytes(0x1B, 0x45, 0x00); // Bold off
+    } else if (receiptFont === "lg") {
+      addBytes(0x1B, 0x4D, 0x00); // Font A
+      addBytes(0x1B, 0x21, 0x00); // Normal size
+      addBytes(0x1B, 0x45, 0x01); // Bold on agar lebih tebal & jelas
+    } else if (receiptFont === "xl") {
+      addBytes(0x1B, 0x4D, 0x00); // Font A
+      addBytes(0x1B, 0x21, 0x10); // Double-height (tinggi 2x)
+      addBytes(0x1B, 0x45, 0x00);
+    } else {
+      addBytes(0x1B, 0x4D, 0x00); // Font A normal
+      addBytes(0x1B, 0x21, 0x00);
+      addBytes(0x1B, 0x45, 0x00);
+    }
+  };
+
   // 1. Initialize Printer: ESC @
   addBytes(0x1B, 0x40);
 
   // 2. Center Align: ESC a 1
   addBytes(0x1B, 0x61, 0x01);
 
-  // 3. Nama Toko (Double Size & Bold): ESC ! 0x38
-  addBytes(0x1B, 0x21, 0x20); // Double width
+  // 3. Nama Toko (Double Size & Bold)
+  addBytes(0x1B, 0x4D, 0x00);
+  addBytes(0x1B, 0x21, receiptFont === "xl" ? 0x30 : 0x20); // Double width (+ double height on xl)
   addBytes(0x1B, 0x45, 0x01); // Bold on
   addText(settings.namaToko + "\n");
 
-  // Normal font & bold off: ESC ! 0x00
-  addBytes(0x1B, 0x21, 0x00);
-  addBytes(0x1B, 0x45, 0x00);
+  // Reset ke font body pilihan user
+  applyBodyFont();
 
   // Alamat & Telp
   if (settings.alamat) addText(settings.alamat + "\n");
@@ -330,7 +363,7 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
     addBytes(0x1B, 0x61, 0x01); // Center
     addBytes(0x1B, 0x45, 0x01); // Bold on
     addText("BUKTI PEMBAYARAN KASBON\n");
-    addBytes(0x1B, 0x45, 0x00); // Bold off
+    applyBodyFont();
     addText(divider);
 
     addBytes(0x1B, 0x61, 0x00); // Left align
@@ -344,7 +377,7 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
     addText(formatTwoColumns("Saldo Awal:", `Rp ${(data.saldoHutangSebelum ?? 0).toLocaleString("id-ID")}`, maxCols));
     addBytes(0x1B, 0x45, 0x01);
     addText(formatTwoColumns("DIBAYAR:", `Rp ${data.bayar.toLocaleString("id-ID")}`, maxCols));
-    addBytes(0x1B, 0x45, 0x00);
+    applyBodyFont();
     addText(formatTwoColumns("METODE:", data.metodePembayaran || "TUNAI", maxCols));
     if (data.referensiPembayaran) {
       addText(formatTwoColumns("No. Ref:", data.referensiPembayaran, maxCols));
@@ -352,7 +385,7 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
     addText(divider);
     addBytes(0x1B, 0x45, 0x01);
     addText(formatTwoColumns("SISA SALDO:", `Rp ${(data.saldoHutangAkhir ?? 0).toLocaleString("id-ID")}`, maxCols));
-    addBytes(0x1B, 0x45, 0x00);
+    applyBodyFont();
     addText(formatTwoColumns("STATUS:", (data.saldoHutangAkhir ?? 0) === 0 ? "LUNAS" : "BELUM LUNAS", maxCols));
   } else {
     // Void Banner jika transaksi dibatalkan
@@ -363,7 +396,7 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
       if (data.alasanBatal) {
         addText(`Alasan: ${data.alasanBatal}\n`);
       }
-      addBytes(0x1B, 0x45, 0x00); // Bold off
+      applyBodyFont();
       addText(divider);
     }
 
@@ -417,8 +450,11 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
     }
 
     addBytes(0x1B, 0x45, 0x01); // Bold on
+    if (receiptFont === "lg" || receiptFont === "xl") {
+      addBytes(0x1B, 0x21, 0x10); // Double-height untuk TOTAL
+    }
     addText(formatTwoColumns("TOTAL:", `Rp ${data.total.toLocaleString("id-ID")}`, maxCols));
-    addBytes(0x1B, 0x45, 0x00); // Bold off
+    applyBodyFont();
 
     addText(formatTwoColumns("METODE:", data.metodePembayaran || "TUNAI", maxCols));
     if (data.referensiPembayaran) {
@@ -432,7 +468,7 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
       if (data.saldoHutangAkhir !== undefined) {
         addText(formatTwoColumns("TOTAL SALDO:", `Rp ${data.saldoHutangAkhir.toLocaleString("id-ID")}`, maxCols));
       }
-      addBytes(0x1B, 0x45, 0x00);
+      applyBodyFont();
       if (data.jatuhTempo) {
         const jt = typeof data.jatuhTempo === "string" ? data.jatuhTempo : new Date(data.jatuhTempo).toLocaleDateString("id-ID");
         addText(formatTwoColumns("Jatuh Tempo:", jt, maxCols));
@@ -451,12 +487,12 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
       if (data.saldoHutangAkhir !== undefined) {
         addText(formatTwoColumns("SISA SALDO:", `Rp ${data.saldoHutangAkhir.toLocaleString("id-ID")}`, maxCols));
       }
-      addBytes(0x1B, 0x45, 0x00);
+      applyBodyFont();
     } else if (data.metodePembayaran === "TUNAI" || !data.metodePembayaran) {
       addText(formatTwoColumns("TUNAI:", `Rp ${data.bayar.toLocaleString("id-ID")}`, maxCols));
       addBytes(0x1B, 0x45, 0x01); // Bold on
       addText(formatTwoColumns("KEMBALI:", `Rp ${data.kembali.toLocaleString("id-ID")}`, maxCols));
-      addBytes(0x1B, 0x45, 0x00); // Bold off
+      applyBodyFont();
     } else {
       addText(formatTwoColumns("STATUS:", "LUNAS", maxCols));
     }
