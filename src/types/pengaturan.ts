@@ -10,6 +10,8 @@ export interface StoreSettings {
   receiptFontSize?: "sm" | "md" | "lg" | "xl";
   receiptFontFamily?: "mono" | "consolas" | "sans" | "condensed";
   receiptFontWeight?: "normal" | "bold";
+  // Nama Printer Thermal Desktop (Windows/Linux) untuk Direct Print tanpa dialog
+  desktopPrinterName?: string;
   // Dialog Pilihan Kuantitas & Satuan saat Input Barang
   confirmItemQtyDialog?: boolean;
   // Pengaturan Layar Kasir (UI) Lokal Perangkat
@@ -28,6 +30,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   receiptFontSize: "md",
   receiptFontFamily: "mono",
   receiptFontWeight: "normal",
+  desktopPrinterName: "",
   confirmItemQtyDialog: true,
   uiFontSize: "md",
   uiFontWeight: "normal",

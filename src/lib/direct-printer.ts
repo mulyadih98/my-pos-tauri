@@ -97,6 +97,44 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+function getTauriInvoke(): (<T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>) | null {
+  if (typeof window === "undefined") return null;
+  const w = window as any;
+  if (typeof w.__TAURI__?.core?.invoke === "function") {
+    return w.__TAURI__.core.invoke.bind(w.__TAURI__.core);
+  }
+  if (typeof w.__TAURI_INTERNALS__?.invoke === "function") {
+    return w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__);
+  }
+  return null;
+}
+
+export function isDesktopDirectPrintSupported(): boolean {
+  return !getAndroidBridge() && Boolean(getTauriInvoke());
+}
+
+export async function listDesktopPrinters(): Promise<string[]> {
+  const invoke = getTauriInvoke();
+  if (!invoke || getAndroidBridge()) return [];
+  try {
+    const res = await invoke<string[]>("list_desktop_printers");
+    return Array.isArray(res) ? res : [];
+  } catch {
+    return [];
+  }
+}
+
+async function printRawToDesktopPrinter(printerName: string, bytes: Uint8Array): Promise<void> {
+  const invoke = getTauriInvoke();
+  if (!invoke || getAndroidBridge()) {
+    throw new Error("Direct print desktop hanya tersedia di aplikasi Desktop.");
+  }
+  await invoke("print_raw_desktop", {
+    printerName,
+    data: Array.from(bytes),
+  });
+}
+
 export function isBluetoothSupported(): boolean {
   if (getAndroidBridge()) return true;
   return typeof navigator !== "undefined" && "bluetooth" in navigator;
@@ -575,7 +613,7 @@ export async function smartPrintReceipt(
   data: PrintableReceiptData,
   settings: StoreSettings
 ): Promise<{ method: "direct" | "iframe"; success: boolean; error?: string }> {
-  // 1. Coba Prioritas 1: Direct Printer
+  // 1. Coba Prioritas 1: Direct Printer Bluetooth (Android / Web Bluetooth)
   if (isDirectPrinterConnected()) {
     try {
       const res = await printReceiptDirect(data, settings);
@@ -587,7 +625,19 @@ export async function smartPrintReceipt(
     }
   }
 
-  // 2. Prioritas 2: Fallback ke Isolated Iframe (Driver Windows / USB)
+  // 2. Prioritas 1B (Desktop PC): Direct Raw ESC/POS ke Printer Windows/Linux (tanpa dialog Windows Print)
+  const desktopPrinter = settings.desktopPrinterName?.trim();
+  if (isDesktopDirectPrintSupported() && desktopPrinter) {
+    try {
+      const bytes = buildEscPosReceipt(data, settings);
+      await printRawToDesktopPrinter(desktopPrinter, bytes);
+      return { method: "direct", success: true };
+    } catch (e) {
+      console.warn("Direct print desktop gagal, beralih ke dialog Windows Print...", e);
+    }
+  }
+
+  // 3. Prioritas 2: Fallback ke Isolated Iframe (Dialog Driver Windows / Android PrintManager)
   try {
     await printReceiptViaIframe(data, settings);
     return { method: "iframe", success: true };

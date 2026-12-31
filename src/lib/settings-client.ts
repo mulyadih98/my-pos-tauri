@@ -21,6 +21,7 @@ export function getLocalStoreSettings(defaultFromDb?: StoreSettings): StoreSetti
         receiptFontSize: parsed.receiptFontSize || defaultFromDb?.receiptFontSize || DEFAULT_STORE_SETTINGS.receiptFontSize,
         receiptFontFamily: parsed.receiptFontFamily || defaultFromDb?.receiptFontFamily || DEFAULT_STORE_SETTINGS.receiptFontFamily,
         receiptFontWeight: parsed.receiptFontWeight || defaultFromDb?.receiptFontWeight || DEFAULT_STORE_SETTINGS.receiptFontWeight,
+        desktopPrinterName: parsed.desktopPrinterName ?? defaultFromDb?.desktopPrinterName ?? DEFAULT_STORE_SETTINGS.desktopPrinterName,
         confirmItemQtyDialog: parsed.confirmItemQtyDialog !== undefined ? parsed.confirmItemQtyDialog : (defaultFromDb?.confirmItemQtyDialog !== undefined ? defaultFromDb.confirmItemQtyDialog : DEFAULT_STORE_SETTINGS.confirmItemQtyDialog),
         uiFontSize: parsed.uiFontSize || defaultFromDb?.uiFontSize || DEFAULT_STORE_SETTINGS.uiFontSize,
         uiFontWeight: parsed.uiFontWeight || defaultFromDb?.uiFontWeight || DEFAULT_STORE_SETTINGS.uiFontWeight,

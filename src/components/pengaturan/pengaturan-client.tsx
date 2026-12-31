@@ -14,6 +14,8 @@ import {
   isDirectPrinterConnected,
   getConnectedPrinterName,
   isBluetoothSupported,
+  isDesktopDirectPrintSupported,
+  listDesktopPrinters,
   testDirectPrinter,
   smartPrintReceipt,
 } from "@/lib/direct-printer";
@@ -52,6 +54,20 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
   const [connectedName, setConnectedName] = useState<string | null>(null);
   const [isTestingPrint, setIsTestingPrint] = useState(false);
   const [isSavingDb, setIsSavingDb] = useState(false);
+  const [desktopPrinters, setDesktopPrinters] = useState<string[]>([]);
+  const [loadingPrinters, setLoadingPrinters] = useState(false);
+  const isDesktopDirect = isDesktopDirectPrintSupported();
+
+  const refreshDesktopPrinters = async () => {
+    if (!isDesktopDirectPrintSupported()) return;
+    setLoadingPrinters(true);
+    try {
+      const list = await listDesktopPrinters();
+      setDesktopPrinters(list);
+    } finally {
+      setLoadingPrinters(false);
+    }
+  };
 
   // Load local settings on mount
   useEffect(() => {
@@ -60,6 +76,9 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
     setIsClientLoaded(true);
     setDirectConnected(isDirectPrinterConnected());
     setConnectedName(getConnectedPrinterName());
+    if (isDesktopDirectPrintSupported()) {
+      void refreshDesktopPrinters();
+    }
   }, [defaultSettings]);
 
   const handleConnectDirect = async () => {
@@ -674,6 +693,62 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
                     </div>
                   </div>
 
+                  {/* Direct Print PC (Tanpa Dialog Windows Print) */}
+                  {isDesktopDirect && (
+                    <div className="space-y-2 pt-2 border-t">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <Label className="font-semibold text-sm">
+                            Printer Thermal PC (Direct Print Tanpa Dialog)
+                          </Label>
+                          <p className="text-[11px] text-muted-foreground">
+                            Pilih printer thermal USB/LAN yang terpasang di Windows/Linux agar struk
+                            langsung keluar tanpa muncul dialog Windows Print.
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void refreshDesktopPrinters()}
+                          disabled={loadingPrinters}
+                          className="h-7 text-xs shrink-0 gap-1"
+                        >
+                          <RotateCcw className={`w-3 h-3 ${loadingPrinters ? "animate-spin" : ""}`} />
+                          {loadingPrinters ? "Memuat..." : "Refresh"}
+                        </Button>
+                      </div>
+
+                      <select
+                        value={settings.desktopPrinterName || ""}
+                        onChange={(e) => {
+                          const updated = { ...settings, desktopPrinterName: e.target.value };
+                          setSettings(updated);
+                          saveLocalStoreSettings(updated);
+                          if (e.target.value) {
+                            toast.success(`Direct print PC diatur ke "${e.target.value}"!`);
+                          } else {
+                            toast.info("Direct print PC dinonaktifkan (kembali ke dialog Windows Print).");
+                          }
+                        }}
+                        className="w-full h-9 rounded-lg border bg-background px-3 text-xs font-medium text-foreground"
+                      >
+                        <option value="">-- Gunakan Dialog Print Windows (Default) --</option>
+                        {settings.desktopPrinterName &&
+                          !desktopPrinters.includes(settings.desktopPrinterName) && (
+                            <option value={settings.desktopPrinterName}>
+                              {settings.desktopPrinterName} (Tersimpan)
+                            </option>
+                          )}
+                        {desktopPrinters.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   {/* Status & Cek Printer */}
                   <div className="p-4 rounded-xl bg-muted/30 border space-y-3">
                     <div className="flex items-center justify-between">
@@ -689,6 +764,13 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
                                 Prioritas 1 Aktif: {connectedName}
                               </span>
                             </>
+                          ) : isDesktopDirect && settings.desktopPrinterName ? (
+                            <>
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                              <span className="text-emerald-600 dark:text-emerald-400">
+                                Direct Print PC Aktif: {settings.desktopPrinterName}
+                              </span>
+                            </>
                           ) : (
                             <>
                               <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
@@ -700,8 +782,19 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
                         </p>
                       </div>
 
-                      <Badge variant={directConnected ? "default" : "outline"} className="text-xs">
-                        {directConnected ? "Direct Terhubung" : "Fallback Driver"}
+                      <Badge
+                        variant={
+                          directConnected || (isDesktopDirect && settings.desktopPrinterName)
+                            ? "default"
+                            : "outline"
+                        }
+                        className="text-xs"
+                      >
+                        {directConnected
+                          ? "Direct Terhubung"
+                          : isDesktopDirect && settings.desktopPrinterName
+                          ? "Direct PC Aktif"
+                          : "Fallback Driver"}
                       </Badge>
                     </div>
 

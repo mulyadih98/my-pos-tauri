@@ -83,8 +83,10 @@ export function ReceiptModal({
       const current = getLocalStoreSettings();
       setStoreSettings(current);
       setSelectedWidth(current.ukuranKertas || "58mm");
-      setIsDirect(isDirectPrinterConnected());
-      setDirectName(getConnectedPrinterName());
+      const btConnected = isDirectPrinterConnected();
+      const desktopPrinter = current.desktopPrinterName?.trim();
+      setIsDirect(btConnected || Boolean(desktopPrinter));
+      setDirectName(btConnected ? getConnectedPrinterName() : desktopPrinter || null);
 
       // Focus ke tombol Cetak Struk secara otomatis
       setTimeout(() => {
