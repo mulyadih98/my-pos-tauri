@@ -250,6 +250,9 @@ jobs:
         with:
           path: release-assets
 
+      - name: List downloaded release assets
+        run: find release-assets -type f
+
       - name: Publish Public GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -264,8 +267,8 @@ jobs:
             - **Windows:** download file `*-setup.exe` atau `.msi`.
             - **Linux:** download file `.deb` atau `.AppImage`.
           files: |
-            release-assets/my-pos-android-apk/*.apk
-            release-assets/my-pos-windows/*.exe
-            release-assets/my-pos-windows/*.msi
-            release-assets/my-pos-linux/*.deb
-            release-assets/my-pos-linux/*.AppImage
+            release-assets/**/*.apk
+            release-assets/**/*.exe
+            release-assets/**/*.msi
+            release-assets/**/*.deb
+            release-assets/**/*.AppImage
