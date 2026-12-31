@@ -72,7 +72,7 @@ export function ReceiptModal({
 }: ReceiptModalProps) {
   const printButtonRef = useRef<HTMLButtonElement>(null);
   const [storeSettings, setStoreSettings] = useState<StoreSettings>(getLocalStoreSettings());
-  const [selectedWidth, setSelectedWidth] = useState<"58mm" | "80mm">("58mm");
+  const [selectedWidth, setSelectedWidth] = useState<"58mm" | "75mm" | "80mm">("58mm");
   const [isDirect, setIsDirect] = useState(false);
   const [directName, setDirectName] = useState<string | null>(null);
   const [isPrinting, setIsPrinting] = useState(false);
@@ -153,7 +153,12 @@ export function ReceiptModal({
     second: "2-digit",
   });
 
-  const divider = selectedWidth === "58mm" ? "--------------------------------" : "------------------------------------------------";
+  const divider =
+    selectedWidth === "58mm"
+      ? "-".repeat(32)
+      : selectedWidth === "75mm"
+      ? "-".repeat(42)
+      : "-".repeat(48);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -191,6 +196,15 @@ export function ReceiptModal({
               </button>
               <button
                 type="button"
+                onClick={() => setSelectedWidth("75mm")}
+                className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-colors ${
+                  selectedWidth === "75mm" ? "bg-primary text-primary-foreground border-primary" : "bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
+              >
+                75mm
+              </button>
+              <button
+                type="button"
                 onClick={() => setSelectedWidth("80mm")}
                 className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-colors ${
                   selectedWidth === "80mm" ? "bg-primary text-primary-foreground border-primary" : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -215,7 +229,11 @@ export function ReceiptModal({
         <div className="flex-1 overflow-y-auto px-1 py-1">
           <div
             className={`mx-auto bg-white text-black p-3.5 rounded-lg border font-mono text-[11px] leading-tight select-none ${
-              selectedWidth === "58mm" ? "max-w-[270px]" : "max-w-[340px]"
+              selectedWidth === "58mm"
+                ? "max-w-[270px]"
+                : selectedWidth === "75mm"
+                ? "max-w-[310px]"
+                : "max-w-[340px]"
             }`}
             style={{ fontFamily: "'Courier New', Courier, monospace", color: "#000000" }}
           >

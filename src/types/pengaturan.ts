@@ -3,7 +3,7 @@ export interface StoreSettings {
   alamat: string;
   telepon: string;
   footerPesan: string;
-  ukuranKertas: "58mm" | "80mm";
+  ukuranKertas: "58mm" | "75mm" | "80mm";
   // Pengaturan Jarak Baris Item Struk Belanja
   itemLineSpacing?: "compact" | "normal" | "loose";
   // Dialog Pilihan Kuantitas & Satuan saat Input Barang

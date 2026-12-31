@@ -62,8 +62,10 @@ function formatReceiptDate(dateVal: Date | string) {
 /**
  * Generate string divider garis teks tebal
  */
-function getDivider(width: "58mm" | "80mm") {
-  return width === "58mm" ? "--------------------------------" : "------------------------------------------------";
+function getDivider(width: "58mm" | "75mm" | "80mm") {
+  if (width === "58mm") return "-".repeat(32);
+  if (width === "75mm") return "-".repeat(42);
+  return "-".repeat(48);
 }
 
 /**
@@ -74,16 +76,15 @@ export function generateThermalReceiptHtml(
   settings: StoreSettings = DEFAULT_STORE_SETTINGS
 ): string {
   const width = settings.ukuranKertas || "58mm";
-  const is58 = width === "58mm";
   const spacing = settings.itemLineSpacing || "normal";
   const divider = getDivider(width);
 
   const formattedDate = formatReceiptDate(data.date);
 
-  // Lebar kontainer: 58mm biasanya area cetak 48mm (~190px), 80mm biasanya area cetak 72mm (~270px)
-  const printWidth = is58 ? "48mm" : "72mm";
-  const fontSize = is58 ? "11px" : "12px";
-  const titleSize = is58 ? "14px" : "16px";
+  // Lebar kontainer: 58mm -> 48mm, 75mm -> 65mm, 80mm -> 72mm
+  const printWidth = width === "58mm" ? "48mm" : width === "75mm" ? "65mm" : "72mm";
+  const fontSize = width === "58mm" ? "11px" : width === "75mm" ? "11.5px" : "12px";
+  const titleSize = width === "58mm" ? "14px" : width === "75mm" ? "15px" : "16px";
 
   // Pengaturan jarak baris belanja
   let itemMargin = "6px 0 7px 0";

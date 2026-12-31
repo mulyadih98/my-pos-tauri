@@ -173,14 +173,22 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
           <FileText className="w-4 h-4" /> Live Preview Struk ({settings.ukuranKertas})
         </h3>
         <Badge variant="secondary" className="font-mono text-[10px]">
-          {settings.ukuranKertas === "58mm" ? "32 Kolom" : "48 Kolom"}
+          {settings.ukuranKertas === "58mm"
+            ? "32 Kolom"
+            : settings.ukuranKertas === "75mm"
+            ? "42 Kolom"
+            : "48 Kolom"}
         </Badge>
       </div>
 
       {/* Kotak Struk Thermal */}
       <div
         className={`mx-auto bg-white text-black p-4 rounded-xl shadow-md border font-mono text-[11px] leading-tight select-none transition-all ${
-          settings.ukuranKertas === "58mm" ? "max-w-[280px]" : "max-w-[360px]"
+          settings.ukuranKertas === "58mm"
+            ? "max-w-[280px]"
+            : settings.ukuranKertas === "75mm"
+            ? "max-w-[320px]"
+            : "max-w-[360px]"
         }`}
         style={{ fontFamily: "'Courier New', Courier, monospace", color: "#000000" }}
       >
@@ -191,7 +199,11 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
         </div>
 
         <div className="text-center font-bold my-1 text-[10px]">
-          {settings.ukuranKertas === "58mm" ? "--------------------------------" : "------------------------------------------------"}
+          {settings.ukuranKertas === "58mm"
+            ? "-".repeat(32)
+            : settings.ukuranKertas === "75mm"
+            ? "-".repeat(42)
+            : "-".repeat(48)}
         </div>
 
         <div className="space-y-0.5 text-[10px]">
@@ -207,7 +219,11 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
         </div>
 
         <div className="text-center font-bold my-1 text-[10px]">
-          {settings.ukuranKertas === "58mm" ? "--------------------------------" : "------------------------------------------------"}
+          {settings.ukuranKertas === "58mm"
+            ? "-".repeat(32)
+            : settings.ukuranKertas === "75mm"
+            ? "-".repeat(42)
+            : "-".repeat(48)}
         </div>
 
         {/* Dummy Items dengan Simulasi Jarak Baris Langsung */}
@@ -238,7 +254,11 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
         </div>
 
         <div className="text-center font-bold my-1 text-[10px]">
-          {settings.ukuranKertas === "58mm" ? "--------------------------------" : "------------------------------------------------"}
+          {settings.ukuranKertas === "58mm"
+            ? "-".repeat(32)
+            : settings.ukuranKertas === "75mm"
+            ? "-".repeat(42)
+            : "-".repeat(48)}
         </div>
 
         {/* Totals */}
@@ -258,7 +278,11 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
         </div>
 
         <div className="text-center font-bold my-1 text-[10px]">
-          {settings.ukuranKertas === "58mm" ? "--------------------------------" : "------------------------------------------------"}
+          {settings.ukuranKertas === "58mm"
+            ? "-".repeat(32)
+            : settings.ukuranKertas === "75mm"
+            ? "-".repeat(42)
+            : "-".repeat(48)}
         </div>
 
         <div className="text-center text-[9.5px] mt-2 whitespace-pre-line leading-relaxed">
@@ -392,7 +416,7 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
                   {/* Ukuran Kertas Thermal */}
                   <div className="space-y-2">
                     <Label className="font-semibold text-sm">Ukuran Kertas Thermal</Label>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <button
                         type="button"
                         onClick={() => setSettings({ ...settings, ukuranKertas: "58mm" })}
@@ -410,6 +434,26 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">
                           Cocok untuk printer Bluetooth portable & mini USB kasir.
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, ukuranKertas: "75mm" })}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          settings.ukuranKertas === "75mm"
+                            ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
+                            : "border-border hover:bg-muted/50"
+                        }`}
+                      >
+                        <div className="font-bold flex items-center gap-2 text-sm">
+                          <span>75mm (Medium)</span>
+                          {settings.ukuranKertas === "75mm" && (
+                            <CheckCircle2 className="w-4 h-4 text-primary ml-auto" />
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Cocok untuk printer kasir 75mm / 76mm & dot matrix (42 kolom).
                         </p>
                       </button>
 
