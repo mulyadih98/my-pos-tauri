@@ -28,7 +28,86 @@ export interface UpdateCheckResult {
   publishedAt: string | null;
   apkUrl: string | null;
   apkSize: number | null;
+  desktopUrl: string | null;
+  desktopFileName: string | null;
+  desktopSize: number | null;
   releaseUrl: string;
+}
+
+type TauriInvokeFn = <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+
+function getTauriInvoke(): TauriInvokeFn | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as any;
+  if (typeof w.__TAURI__?.core?.invoke === 'function') {
+    return w.__TAURI__.core.invoke.bind(w.__TAURI__.core);
+  }
+  if (typeof w.__TAURI_INTERNALS__?.invoke === 'function') {
+    return w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__);
+  }
+  return null;
+}
+
+export function isDesktopTauriAvailable(): boolean {
+  return !isAndroidUpdaterAvailable() && Boolean(getTauriInvoke());
+}
+
+async function detectDesktopPlatform(): Promise<'windows' | 'linux' | 'macos' | 'unknown'> {
+  const invoke = getTauriInvoke();
+  if (invoke && !isAndroidUpdaterAvailable()) {
+    try {
+      const os = await invoke<string>('get_desktop_platform');
+      if (os === 'windows' || os === 'linux' || os === 'macos') return os;
+    } catch {
+      // fallback to navigator
+    }
+  }
+  if (typeof navigator !== 'undefined') {
+    const ua = navigator.userAgent.toLowerCase();
+    if (ua.includes('win')) return 'windows';
+    if (ua.includes('mac')) return 'macos';
+    if (ua.includes('linux')) return 'linux';
+  }
+  return 'unknown';
+}
+
+export async function openExternalUrl(url: string): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (invoke && !isAndroidUpdaterAvailable()) {
+    try {
+      await invoke('open_external_url', { url });
+      return true;
+    } catch {
+      // fallback
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return true;
+  }
+  return false;
+}
+
+export async function startDesktopUpdate(
+  downloadUrl: string,
+  fileName: string
+): Promise<{ success: boolean; error?: string }> {
+  const invoke = getTauriInvoke();
+  if (!invoke || isAndroidUpdaterAvailable()) {
+    return { success: false, error: 'Fitur update desktop hanya tersedia di aplikasi Desktop.' };
+  }
+  try {
+    await invoke('download_and_run_desktop_update', {
+      url: downloadUrl,
+      fileName,
+    });
+    return { success: true };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : String(err || 'Gagal memulai update desktop.'),
+    };
+  }
 }
 
 function getAndroidUpdater(): AndroidUpdaterBridge | null {
@@ -150,6 +229,21 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
     assets.find((a) => a.name?.toLowerCase() === 'my-pos-android-universal.apk') ||
     assets.find((a) => a.name?.toLowerCase().endsWith('.apk'));
 
+  const desktopOs = await detectDesktopPlatform();
+  let desktopAsset: (typeof assets)[number] | undefined;
+  if (desktopOs === 'windows') {
+    desktopAsset =
+      assets.find((a) => a.name?.toLowerCase().endsWith('-setup.exe')) ||
+      assets.find((a) => a.name?.toLowerCase().endsWith('.exe')) ||
+      assets.find((a) => a.name?.toLowerCase().endsWith('.msi'));
+  } else if (desktopOs === 'linux') {
+    desktopAsset =
+      assets.find((a) => a.name?.toLowerCase().endsWith('.deb')) ||
+      assets.find((a) => a.name?.toLowerCase().endsWith('.appimage'));
+  } else if (desktopOs === 'macos') {
+    desktopAsset = assets.find((a) => a.name?.toLowerCase().endsWith('.dmg'));
+  }
+
   return {
     hasUpdate: compareSemver(currentVersion, latestVersion) > 0,
     currentVersion,
@@ -159,6 +253,9 @@ export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
     publishedAt: data.published_at || null,
     apkUrl: apkAsset?.browser_download_url || null,
     apkSize: typeof apkAsset?.size === 'number' ? apkAsset.size : null,
+    desktopUrl: desktopAsset?.browser_download_url || null,
+    desktopFileName: desktopAsset?.name || null,
+    desktopSize: typeof desktopAsset?.size === 'number' ? desktopAsset.size : null,
     releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases`,
   };
 }

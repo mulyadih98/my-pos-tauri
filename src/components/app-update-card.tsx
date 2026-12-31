@@ -16,8 +16,11 @@ import {
   checkForAppUpdate,
   getCurrentAppVersion,
   isAndroidUpdaterAvailable,
+  isDesktopTauriAvailable,
   openAndroidInstallSettings,
+  openExternalUrl,
   startAndroidApkUpdate,
+  startDesktopUpdate,
   subscribeUpdateProgress,
   type UpdateCheckResult,
   type UpdateProgressEvent,
@@ -31,6 +34,7 @@ function formatBytes(bytes: number | null) {
 
 export function AppUpdateCard() {
   const isAndroid = isAndroidUpdaterAvailable();
+  const isDesktopTauri = isDesktopTauriAvailable();
   const [currentVersion] = useState(() => getCurrentAppVersion());
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<UpdateCheckResult | null>(null);
@@ -42,7 +46,11 @@ export function AppUpdateCard() {
     const unsub = subscribeUpdateProgress((ev) => {
       setProgress(ev);
       if (ev.status === 'installing') {
-        toast.success('Download selesai. Membuka dialog update Android...');
+        toast.success(
+          isAndroid
+            ? 'Download selesai. Membuka dialog update Android...'
+            : 'Download selesai. Menjalankan installer...'
+        );
       } else if (ev.status === 'error') {
         toast.error(ev.error || 'Gagal mengunduh update.');
       }
@@ -105,7 +113,25 @@ export function AppUpdateCard() {
     }
   };
 
+  const handleDesktopDownloadAndInstall = async () => {
+    if (!result?.desktopUrl || !result?.desktopFileName) {
+      toast.error('File installer desktop tidak ditemukan pada rilis ini.');
+      return;
+    }
+
+    const res = await startDesktopUpdate(result.desktopUrl, result.desktopFileName);
+    if (!res.success) {
+      toast.error(res.error || 'Gagal memulai update desktop.');
+    }
+  };
+
+  const handleOpenReleasePage = async () => {
+    if (!result?.releaseUrl) return;
+    await openExternalUrl(result.releaseUrl);
+  };
+
   const isDownloading = progress?.status === 'downloading';
+  const assetSize = isAndroid ? result?.apkSize ?? null : result?.desktopSize ?? null;
 
   return (
     <Card className="border-dashed">
@@ -125,7 +151,7 @@ export function AppUpdateCard() {
               v{currentVersion}
             </Badge>
             <Badge variant="secondary" className="text-[11px]">
-              {isAndroid ? 'Android APK' : 'Desktop / Web'}
+              {isAndroid ? 'Android APK' : isDesktopTauri ? 'Desktop App' : 'Web'}
             </Badge>
           </div>
         </div>
@@ -167,7 +193,7 @@ export function AppUpdateCard() {
                 </div>
                 <div className="text-[11px] text-muted-foreground">
                   {result.releaseName}
-                  {result.apkSize ? ` · ${formatBytes(result.apkSize)}` : ''}
+                  {assetSize ? ` · ${formatBytes(assetSize)}` : ''}
                 </div>
               </div>
               <Badge className="text-[11px]">Update Tersedia</Badge>
@@ -202,10 +228,12 @@ export function AppUpdateCard() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium">
                     {progress.status === 'installing'
-                      ? 'Membuka installer Android...'
+                      ? isAndroid
+                        ? 'Membuka installer Android...'
+                        : 'Menjalankan installer...'
                       : progress.percent >= 0
-                        ? `Mengunduh APK (${progress.percent}%)`
-                        : 'Mengunduh APK...'}
+                        ? `Mengunduh ${isAndroid ? 'APK' : 'installer'} (${progress.percent}%)`
+                        : `Mengunduh ${isAndroid ? 'APK' : 'installer'}...`}
                   </span>
                   {progress.totalBytes > 0 && (
                     <span className="text-muted-foreground font-mono text-[11px]">
@@ -233,6 +261,30 @@ export function AppUpdateCard() {
                   <Download className="mr-1.5 size-3.5" />
                   {isDownloading ? 'Mengunduh...' : 'Download & Update Sekarang'}
                 </Button>
+              ) : isDesktopTauri ? (
+                <>
+                  {result.desktopUrl && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void handleDesktopDownloadAndInstall()}
+                      disabled={isDownloading}
+                    >
+                      <Download className="mr-1.5 size-3.5" />
+                      {isDownloading ? 'Mengunduh...' : 'Download & Update Sekarang'}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={result.desktopUrl ? 'outline' : 'default'}
+                    onClick={() => void handleOpenReleasePage()}
+                    disabled={isDownloading}
+                  >
+                    <ExternalLink className="mr-1.5 size-3.5" />
+                    Buka Halaman Rilis
+                  </Button>
+                </>
               ) : (
                 <Button type="button" size="sm" asChild>
                   <a href={result.releaseUrl} target="_blank" rel="noreferrer">
