@@ -154,13 +154,26 @@ export async function createTransaksi(payload: {
       }),
     });
     notifyRefresh();
+    const tambahHutangVal = Number(res.kasbonInfo?.tambahHutang ?? res.tambahHutang ?? 0);
+    const potongKembalianVal = Number(res.kasbonInfo?.potongKembalian ?? res.potongKembalian ?? 0);
+    const kasbonInfo =
+      res.kasbonInfo ||
+      (tambahHutangVal > 0 || potongKembalianVal > 0
+        ? {
+            namaPelanggan: payload.kasbonNamaPelanggan,
+            tambahHutang: tambahHutangVal > 0 ? tambahHutangVal : undefined,
+            potongKembalian: potongKembalianVal > 0 ? potongKembalianVal : undefined,
+            jatuhTempo: payload.kasbonJatuhTempo ?? null,
+          }
+        : undefined);
+
     return {
       success: true,
       invoice: res.invoice || res.data?.invoice || '',
       kasirNama: res.kasirNama || fallbackKasir,
       offline: false,
       data: res.data || res,
-      kasbonInfo: res.kasbonInfo,
+      kasbonInfo,
     };
   } catch (err) {
     if (isNetworkError(err)) {

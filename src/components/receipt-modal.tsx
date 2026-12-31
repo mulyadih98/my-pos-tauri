@@ -464,7 +464,7 @@ export function ReceiptModal({
                       </div>
                       <div className="flex justify-between text-[10px]">
                         <span>KEMBALIAN BELANJA:</span>
-                        <span>Rp ${(data.bayar - data.total).toLocaleString("id-ID")}</span>
+                        <span>Rp {(data.bayar - data.total).toLocaleString("id-ID")}</span>
                       </div>
                       <div className="flex justify-between text-[10.5px]">
                         <span>POTONG KASBON:</span>

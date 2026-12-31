@@ -789,6 +789,28 @@ export function POSClient({
         toast.info(`Transaksi ${result.invoice} disimpan offline & menunggu sinkronisasi.`);
       }
 
+      const potongAmount = Number(
+        result.kasbonInfo?.potongKembalian ??
+          (isPotongKembalian && effectivePotongKembalian > 0 && customerKasbon
+            ? effectivePotongKembalian
+            : 0)
+      );
+      const tambahAmount = Number(
+        result.kasbonInfo?.tambahHutang ??
+          (metodePembayaran === "HUTANG" ? Math.max(0, total - effectiveBayar) : 0)
+      );
+      const saldoSebelum = Number(customerKasbon?.saldoHutang ?? 0);
+      const computedSaldoAkhir =
+        result.kasbonInfo?.saldoAkhir !== undefined
+          ? result.kasbonInfo.saldoAkhir
+          : potongAmount > 0 && customerKasbon
+          ? Math.max(0, saldoSebelum - potongAmount)
+          : metodePembayaran === "HUTANG"
+          ? saldoSebelum + tambahAmount
+          : undefined;
+      const receiptKembali =
+        potongAmount > 0 ? Math.max(0, effectiveBayar - total - potongAmount) : effectiveKembali;
+
       setReceiptData({
         invoice: result.invoice,
         subtotal,
@@ -798,7 +820,7 @@ export function POSClient({
         metodePembayaran,
         referensiPembayaran: referensiPembayaran ? referensiPembayaran.trim() : null,
         bayar: effectiveBayar,
-        kembali: effectiveKembali,
+        kembali: receiptKembali,
         catatan: catatan ? catatan.trim() : null,
         status: "SELESAI",
         date: new Date(),
@@ -816,10 +838,13 @@ export function POSClient({
         // Kasbon Struk Info
         receiptType: "TRANSAKSI",
         namaPelanggan:
-          result.kasbonInfo?.namaPelanggan || (member ? member.nama : kasbonNama) || null,
-        tambahHutang: result.kasbonInfo?.tambahHutang,
-        potongKembalian: result.kasbonInfo?.potongKembalian,
-        saldoHutangAkhir: result.kasbonInfo?.saldoAkhir,
+          result.kasbonInfo?.namaPelanggan ||
+          customerKasbon?.namaPelanggan ||
+          (member ? member.nama : kasbonNama) ||
+          null,
+        tambahHutang: tambahAmount > 0 ? tambahAmount : undefined,
+        potongKembalian: potongAmount > 0 ? potongAmount : undefined,
+        saldoHutangAkhir: computedSaldoAkhir,
         jatuhTempo:
           result.kasbonInfo?.jatuhTempo || (kasbonJatuhTempo ? new Date(kasbonJatuhTempo) : null),
       });
