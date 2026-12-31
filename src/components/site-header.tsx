@@ -1,6 +1,7 @@
 "use client";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { OfflineStatusBadge } from "@/components/offline-status-badge";
 import { usePathname } from "next/navigation";
 
 export function SiteHeader() {
@@ -24,6 +25,7 @@ export function SiteHeader() {
           className="mx-1 md:mx-2 data-[orientation=vertical]:h-4"
         />
         <h1 className="truncate text-base font-medium">{getTitle()}</h1>
+        <OfflineStatusBadge />
       </div>
     </header>
   );

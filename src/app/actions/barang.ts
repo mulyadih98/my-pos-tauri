@@ -1,4 +1,5 @@
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isNetworkError } from '@/lib/api';
+import { getCatalogSnapshot, saveCatalogSnapshot } from '@/lib/offline-db';
 
 const notifyRefresh = () => window.dispatchEvent(new Event('mypos:refresh'));
 
@@ -31,7 +32,24 @@ export interface ImportBarangResult {
 }
 
 export async function getBarangForPOS() {
-  return apiFetch('/api/v1/barang');
+  try {
+    const data = await apiFetch<any[]>('/api/v1/barang');
+    if (Array.isArray(data)) {
+      void saveCatalogSnapshot('catalog_barang', data).catch(() => {});
+    }
+    return data;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      const cached = await getCatalogSnapshot('catalog_barang');
+      if (cached.length > 0) {
+        return cached;
+      }
+      throw new Error(
+        'Sedang offline dan belum ada data katalog lokal. Hubungkan ke server minimal sekali untuk sinkronisasi.'
+      );
+    }
+    throw err;
+  }
 }
 
 export async function createBarangWithVarian(payload: Record<string, unknown>) {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import PosClient from '@/app/dashboard/transaksi/pos-client';
 import { getBarangForPOS } from '@/app/actions/barang';
 import { getActivePromos } from '@/app/actions/promo';
@@ -13,18 +13,42 @@ export default function PosPage() {
   const [error, setError] = useState('');
   const user = getStoredUser() as UserSession | null;
 
-  useEffect(() => {
-    Promise.all([getBarangForPOS(), getActivePromos(), getMembers()])
-      .then(([p, pr, m]) => {
-        setProducts(Array.isArray(p) ? p : []);
-        setPromos(Array.isArray(pr) ? pr : []);
-        setMembers(Array.isArray(m) ? m : []);
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Gagal memuat data POS'));
+  const loadData = useCallback(async () => {
+    try {
+      setError('');
+      const [p, pr, m] = await Promise.all([getBarangForPOS(), getActivePromos(), getMembers()]);
+      setProducts(Array.isArray(p) ? p : []);
+      setPromos(Array.isArray(pr) ? pr : []);
+      setMembers(Array.isArray(m) ? m : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat data POS');
+    }
   }, []);
 
-  if (error) {
-    return <div className="p-6 text-sm text-destructive">{error}</div>;
+  useEffect(() => {
+    void loadData();
+    const handleRefresh = () => {
+      void loadData();
+    };
+    window.addEventListener('mypos:catalog-synced', handleRefresh);
+    return () => {
+      window.removeEventListener('mypos:catalog-synced', handleRefresh);
+    };
+  }, [loadData]);
+
+  if (error && !products) {
+    return (
+      <div className="p-6 space-y-3">
+        <div className="text-sm text-destructive">{error}</div>
+        <button
+          type="button"
+          onClick={() => void loadData()}
+          className="px-3 py-1.5 rounded-lg border text-xs font-medium hover:bg-muted"
+        >
+          Coba Muat Ulang
+        </button>
+      </div>
+    );
   }
 
   if (!products) {

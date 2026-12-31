@@ -1,9 +1,21 @@
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isNetworkError } from '@/lib/api';
+import { getCatalogSnapshot, saveCatalogSnapshot } from '@/lib/offline-db';
 
 const notifyRefresh = () => window.dispatchEvent(new Event('mypos:refresh'));
 
 export async function getMembers() {
-  return apiFetch<Array<{ id: string; kode: string; nama: string; telepon: string | null; alamat: string | null }>>('/api/v1/member');
+  try {
+    const list = await apiFetch<Array<{ id: string; kode: string; nama: string; telepon: string | null; alamat: string | null }>>('/api/v1/member');
+    if (Array.isArray(list)) {
+      void saveCatalogSnapshot('catalog_members', list).catch(() => {});
+    }
+    return list;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      return getCatalogSnapshot<{ id: string; kode: string; nama: string; telepon: string | null; alamat: string | null }>('catalog_members');
+    }
+    throw err;
+  }
 }
 
 export async function getMemberByKode(kode: string) {
