@@ -20,6 +20,9 @@ import {
   Filter,
   CheckCircle2,
   XCircle,
+  RotateCcw,
+  Minus,
+  Plus,
 } from "lucide-react";
 import {
   Table,
@@ -42,7 +45,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { ReceiptModal, ReceiptData } from "@/components/receipt-modal";
-import { voidTransaksi } from "@/app/actions/transaksi";
+import { voidTransaksi, returTransaksi } from "@/app/actions/transaksi";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -71,6 +74,89 @@ export function RiwayatTable({
   const [voidReason, setVoidReason] = useState<string>("Salah scan barcode / salah kuantitas");
   const [customReason, setCustomReason] = useState<string>("");
   const [isVoiding, setIsVoiding] = useState(false);
+
+  // Retur Dialog States
+  const [returTarget, setReturTarget] = useState<any | null>(null);
+  const [returQtys, setReturQtys] = useState<Record<string, number>>({});
+  const [returReason, setReturReason] = useState<string>("Barang rusak / cacat");
+  const [returCustomReason, setReturCustomReason] = useState<string>("");
+  const [returRestoreStock, setReturRestoreStock] = useState<boolean>(true);
+  const [isReturning, setIsReturning] = useState<boolean>(false);
+
+  const handleOpenRetur = (tx: any) => {
+    const init: Record<string, number> = {};
+    for (const it of tx.items || []) {
+      init[it.id] = 0;
+    }
+    setReturQtys(init);
+    setReturReason("Barang rusak / cacat");
+    setReturCustomReason("");
+    setReturRestoreStock(true);
+    setReturTarget(tx);
+  };
+
+  const returEstimatedRefund = useMemo(() => {
+    if (!returTarget) return 0;
+    let sum = 0;
+    for (const it of returTarget.items || []) {
+      const q = returQtys[it.id] || 0;
+      if (q > 0 && !it.isBonus) {
+        sum += q * it.hargaJual;
+      }
+    }
+    return Math.min(sum, returTarget.total || sum);
+  }, [returTarget, returQtys]);
+
+  const returTotalQtySelected = useMemo(() => {
+    return Object.values(returQtys).reduce((acc, q) => acc + (q > 0 ? q : 0), 0);
+  }, [returQtys]);
+
+  const handleConfirmRetur = async () => {
+    if (!returTarget) return;
+    const selectedItems = Object.entries(returQtys)
+      .filter(([, qty]) => qty > 0)
+      .map(([itemTransaksiId, qty]) => ({ itemTransaksiId, qty }));
+
+    if (selectedItems.length === 0) {
+      toast.error("Pilih minimal 1 barang dan tentukan jumlah retur.");
+      return;
+    }
+
+    const finalReason =
+      returReason === "Lainnya" ? returCustomReason.trim() : returReason;
+    if (!finalReason) {
+      toast.error("Silakan masukkan alasan retur barang.");
+      return;
+    }
+
+    setIsReturning(true);
+    try {
+      const res = await returTransaksi(returTarget.id, {
+        items: selectedItems,
+        alasan: finalReason,
+        kembalikanStok: returRestoreStock,
+      });
+      if (res.success && res.data) {
+        const refundText = `Rp ${(res.data.totalRefund || 0).toLocaleString("id-ID")}`;
+        const kasbonText =
+          res.data.potongKasbon > 0
+            ? ` (Saldo kasbon dipotong Rp ${res.data.potongKasbon.toLocaleString("id-ID")})`
+            : "";
+        toast.success(
+          `Retur ${res.data.noRetur} berhasil! Refund: ${refundText}${kasbonText}`
+        );
+        setReturTarget(null);
+        setReturQtys({});
+        setReturCustomReason("");
+      } else {
+        toast.error(res.error || "Gagal memproses retur barang.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Gagal memproses retur barang.");
+    } finally {
+      setIsReturning(false);
+    }
+  };
 
   // Set preset range
   const handlePresetChange = (p: DatePreset) => {
@@ -323,6 +409,11 @@ export function RiwayatTable({
                 Hemat Rp {row.original.diskonNominal.toLocaleString("id-ID")}
               </span>
             )}
+            {row.original.totalRetur > 0 && (
+              <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
+                Retur -Rp {row.original.totalRetur.toLocaleString("id-ID")}
+              </span>
+            )}
           </div>
         );
       },
@@ -331,12 +422,29 @@ export function RiwayatTable({
       accessorKey: "status",
       header: "Status",
       cell: ({ row }) => {
-        const isBatal = row.original.status === "BATAL";
-        return isBatal ? (
-          <Badge variant="destructive" className="font-bold text-[10.5px] uppercase tracking-wide gap-1">
-            <XCircle className="w-3 h-3" /> Void / Batal
-          </Badge>
-        ) : (
+        const st = row.original.status;
+        if (st === "BATAL") {
+          return (
+            <Badge variant="destructive" className="font-bold text-[10.5px] uppercase tracking-wide gap-1">
+              <XCircle className="w-3 h-3" /> Void / Batal
+            </Badge>
+          );
+        }
+        if (st === "RETUR") {
+          return (
+            <Badge variant="secondary" className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10.5px] uppercase tracking-wide gap-1">
+              <RotateCcw className="w-3 h-3" /> Retur Penuh
+            </Badge>
+          );
+        }
+        if (st === "RETUR_SEBAGIAN") {
+          return (
+            <Badge variant="outline" className="border-amber-500/60 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-bold text-[10.5px] uppercase tracking-wide gap-1">
+              <RotateCcw className="w-3 h-3" /> Retur Sebagian
+            </Badge>
+          );
+        }
+        return (
           <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10.5px] uppercase tracking-wide gap-1">
             <CheckCircle2 className="w-3 h-3" /> Lunas
           </Badge>
@@ -349,6 +457,7 @@ export function RiwayatTable({
       cell: ({ row }) => {
         const tx = row.original;
         const isBatal = tx.status === "BATAL";
+        const isFullRetur = tx.status === "RETUR";
 
         return (
           <div className="flex items-center justify-end gap-1.5">
@@ -364,6 +473,21 @@ export function RiwayatTable({
             >
               <Printer className="w-3.5 h-3.5" /> Cetak
             </Button>
+
+            {!isBatal && !isFullRetur && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenRetur(tx);
+                }}
+                className="gap-1 h-8 text-xs font-semibold border-amber-500/50 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
+                title="Retur sebagian atau seluruh barang pada transaksi ini"
+              >
+                <RotateCcw className="w-3.5 h-3.5" /> Retur
+              </Button>
+            )}
 
             {!isBatal && isOwner && (
               <Button
@@ -464,7 +588,12 @@ export function RiwayatTable({
                   )}
                 </TableCell>
                 <TableCell className="py-1 text-center text-sm font-semibold">
-                  {item.qty}
+                  <span>{item.qty}</span>
+                  {item.qtyRetur > 0 && (
+                    <span className="block text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                      (Retur: {item.qtyRetur})
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell className="py-1 text-right font-semibold text-sm">
                   {item.isBonus ? (
@@ -477,6 +606,50 @@ export function RiwayatTable({
             ))}
           </TableBody>
         </Table>
+
+        {/* Riwayat Retur Barang jika pernah ada retur */}
+        {Array.isArray(tx.returs) && tx.returs.length > 0 && (
+          <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-2 text-xs">
+            <p className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+              <RotateCcw className="w-3.5 h-3.5" />
+              Riwayat Retur Barang ({tx.returs.length}x)
+            </p>
+            <div className="space-y-1.5">
+              {tx.returs.map((r: any) => (
+                <div
+                  key={r.id}
+                  className="p-2 rounded-lg bg-background/80 border border-amber-500/20 flex flex-col gap-1"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-[11px]">{r.noRetur}</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {r.createdAt ? new Date(r.createdAt).toLocaleString("id-ID") : ""}
+                      {r.user?.nama ? ` · ${r.user.nama}` : ""}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Alasan: <span className="text-foreground font-medium">{r.alasan}</span> ·{" "}
+                    {r.kembalikanStok ? "Stok dikembalikan" : "Tidak masuk stok"}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {(r.items || []).map((ri: any) => (
+                      <Badge key={ri.id} variant="outline" className="text-[10px] font-normal">
+                        {ri.namaBarang} ({ri.qty} {ri.satuan}) — Rp{" "}
+                        {(ri.subtotal || 0).toLocaleString("id-ID")}
+                      </Badge>
+                    ))}
+                  </div>
+                  <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                    Refund: Rp {(r.totalRefund || 0).toLocaleString("id-ID")}
+                    {r.potongKasbon > 0
+                      ? ` · Potong Kasbon: Rp ${r.potongKasbon.toLocaleString("id-ID")}`
+                      : ""}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Ringkasan Pembayaran Faktur */}
         <div className="flex flex-wrap justify-end gap-6 sm:gap-10 pt-3 border-t border-dashed text-xs">
@@ -659,6 +832,8 @@ export function RiwayatTable({
                 >
                   <option value="SEMUA">Semua Status</option>
                   <option value="SELESAI">Lunas (Selesai)</option>
+                  <option value="RETUR_SEBAGIAN">Retur Sebagian</option>
+                  <option value="RETUR">Retur Penuh</option>
                   <option value="BATAL">Dibatalkan (Void)</option>
                 </select>
               </div>
@@ -697,6 +872,214 @@ export function RiwayatTable({
         data={selectedReceipt}
         onNewTransaction={() => setIsReceiptOpen(false)}
       />
+
+      {/* Dialog Retur Barang */}
+      <Dialog open={Boolean(returTarget)} onOpenChange={(open) => !open && setReturTarget(null)}>
+        <DialogContent className="max-w-lg p-5 max-h-[90vh] flex flex-col gap-3">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
+              <RotateCcw className="w-5 h-5" /> Retur Barang — {returTarget?.invoice}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Pilih barang dan jumlah yang ingin diretur oleh pelanggan. Total transaksi & laporan
+              laba rugi akan otomatis menyesuaikan.
+            </DialogDescription>
+          </DialogHeader>
+
+          {returTarget && (
+            <div className="flex-1 overflow-y-auto space-y-3 pr-1 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold uppercase tracking-wider text-muted-foreground text-[11px]">
+                  Daftar Barang Transaksi
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-[11px]"
+                  onClick={() => {
+                    const allMax: Record<string, number> = {};
+                    for (const it of returTarget.items || []) {
+                      allMax[it.id] = Math.max(0, it.qty - (it.qtyRetur || 0));
+                    }
+                    setReturQtys(allMax);
+                  }}
+                >
+                  Pilih Semua Sisa
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                {(returTarget.items || []).map((it: any) => {
+                  const sisa = Math.max(0, it.qty - (it.qtyRetur || 0));
+                  const val = returQtys[it.id] || 0;
+                  return (
+                    <div
+                      key={it.id}
+                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-3 ${
+                        val > 0
+                          ? "border-amber-500/60 bg-amber-500/5"
+                          : "bg-muted/20 border-border"
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-xs truncate">
+                          {it.barang?.nama || "Produk"}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Beli: {it.qty} {it.varian?.unit?.name || "Pcs"}
+                          {it.qtyRetur > 0 ? ` · Sudah retur: ${it.qtyRetur}` : ""} · Sisa:{" "}
+                          <span className="font-bold text-foreground">{sisa}</span>
+                        </p>
+                        <p className="text-[11px] font-mono text-muted-foreground">
+                          {it.isBonus
+                            ? "Rp 0 (Bonus)"
+                            : `Rp ${(it.hargaJual || 0).toLocaleString("id-ID")} / ${it.varian?.unit?.name || "Pcs"}`}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          className="h-7 w-7"
+                          disabled={val <= 0 || sisa <= 0}
+                          onClick={() =>
+                            setReturQtys((prev) => ({
+                              ...prev,
+                              [it.id]: Math.max(0, (prev[it.id] || 0) - 1),
+                            }))
+                          }
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </Button>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={sisa}
+                          disabled={sisa <= 0}
+                          value={val}
+                          onChange={(e) => {
+                            const n = Math.max(0, Math.min(sisa, parseInt(e.target.value, 10) || 0));
+                            setReturQtys((prev) => ({ ...prev, [it.id]: n }));
+                          }}
+                          className="h-7 w-14 text-center font-mono font-bold text-xs px-1"
+                        />
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          className="h-7 w-7"
+                          disabled={val >= sisa || sisa <= 0}
+                          onClick={() =>
+                            setReturQtys((prev) => ({
+                              ...prev,
+                              [it.id]: Math.min(sisa, (prev[it.id] || 0) + 1),
+                            }))
+                          }
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Opsi Kembalikan ke Stok */}
+              <label className="flex items-start gap-2.5 p-3 rounded-xl border bg-muted/20 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={returRestoreStock}
+                  onChange={(e) => setReturRestoreStock(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-amber-600"
+                />
+                <div>
+                  <p className="font-semibold text-xs">Kembalikan barang ke stok toko</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Centang jika barang masih layak jual (salah beli/tukar). Hilangkan centang jika
+                    barang rusak atau kadaluarsa.
+                  </p>
+                </div>
+              </label>
+
+              {/* Alasan Retur */}
+              <div className="space-y-1.5">
+                <p className="font-semibold text-xs">Alasan Retur:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Barang rusak / cacat",
+                    "Salah beli / tukar barang",
+                    "Mendekati / lewat kadaluarsa",
+                    "Lainnya",
+                  ].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setReturReason(r)}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
+                        returReason === r
+                          ? "border-amber-600 bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold"
+                          : "border-border hover:bg-muted/50"
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+                {returReason === "Lainnya" && (
+                  <Input
+                    value={returCustomReason}
+                    onChange={(e) => setReturCustomReason(e.target.value)}
+                    placeholder="Tulis alasan retur..."
+                    className="h-8 text-xs mt-1"
+                  />
+                )}
+              </div>
+
+              {/* Ringkasan Refund */}
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                    Estimasi Uang Kembali (Refund)
+                  </p>
+                  {returTarget.kasbonId && returTarget.tambahHutang > 0 && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Transaksi kasbon: nilai retur otomatis memotong saldo hutang pelanggan.
+                    </p>
+                  )}
+                </div>
+                <span className="text-lg font-black font-mono text-amber-700 dark:text-amber-400">
+                  Rp {returEstimatedRefund.toLocaleString("id-ID")}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="pt-2 border-t gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setReturTarget(null)}
+              disabled={isReturning}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleConfirmRetur}
+              disabled={isReturning || returTotalQtySelected === 0}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-bold gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {isReturning ? "Memproses..." : `Proses Retur (${returTotalQtySelected} item)`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Dialog Konfirmasi Pembatalan (Void) */}
       <Dialog open={Boolean(voidTarget)} onOpenChange={(open) => !open && setVoidTarget(null)}>

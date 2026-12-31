@@ -202,6 +202,37 @@ export async function voidTransaksi(id: string, alasan: string) {
   }
 }
 
+export async function returTransaksi(
+  id: string,
+  payload: {
+    items: Array<{ itemTransaksiId: string; qty: number }>;
+    alasan: string;
+    kembalikanStok: boolean;
+  }
+) {
+  try {
+    const data = await apiFetch<{
+      success: boolean;
+      status: string;
+      total: number;
+      totalRefund: number;
+      potongKasbon: number;
+      noRetur: string;
+      retur: any;
+    }>(`/api/v1/transaksi/${id}/retur`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    notifyRefresh();
+    return { success: true as const, data };
+  } catch (err) {
+    return {
+      success: false as const,
+      error: err instanceof Error ? err.message : 'Gagal memproses retur barang',
+    };
+  }
+}
+
 export async function getTransaksi(filter?: TransaksiFilter) {
   const qs = filter?.status ? `?status=${encodeURIComponent(filter.status)}` : '';
   return apiFetch(`/api/v1/transaksi${qs}`);
