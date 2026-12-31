@@ -52,6 +52,7 @@ export function KasbonTable({
 
   // Dialog Bayar Kasbon
   const [isBayarOpen, setIsBayarOpen] = useState(false);
+  const [selectedKasbonForPay, setSelectedKasbonForPay] = useState<any | null>(null);
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptData | null>(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
 
@@ -276,7 +277,10 @@ export function KasbonTable({
             {k.saldoHutang > 0 ? (
               <Button
                 size="sm"
-                onClick={() => setIsBayarOpen(true)}
+                onClick={() => {
+                  setSelectedKasbonForPay(k);
+                  setIsBayarOpen(true);
+                }}
                 className="h-8 text-xs font-bold gap-1 bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
                 title="Catat pembayaran cicilan atau pelunasan"
               >
@@ -407,7 +411,10 @@ export function KasbonTable({
             </div>
 
             <Button
-              onClick={() => setIsBayarOpen(true)}
+              onClick={() => {
+                setSelectedKasbonForPay(null);
+                setIsBayarOpen(true);
+              }}
               className="h-8 text-xs font-bold gap-1.5 bg-amber-600 hover:bg-amber-700 text-white shrink-0 shadow-xs"
             >
               <Wallet className="w-3.5 h-3.5" /> Catat Pembayaran
@@ -422,20 +429,29 @@ export function KasbonTable({
       {/* Modal Dialog Bayar Kasbon Langsung */}
       <BayarKasbonDialog
         open={isBayarOpen}
-        onOpenChange={setIsBayarOpen}
+        onOpenChange={(open) => {
+          setIsBayarOpen(open);
+          if (!open) setSelectedKasbonForPay(null);
+        }}
+        initialKasbon={selectedKasbonForPay}
         onPaymentSuccess={(receipt) => {
           setSelectedReceipt(receipt);
           setIsReceiptOpen(true);
-          router.refresh();
         }}
       />
 
       {/* Modal Cetak Struk Bukti Pembayaran */}
       <ReceiptModal
         open={isReceiptOpen}
-        onOpenChange={setIsReceiptOpen}
+        onOpenChange={(open) => {
+          setIsReceiptOpen(open);
+          if (!open) router.refresh();
+        }}
         data={selectedReceipt}
-        onNewTransaction={() => setIsReceiptOpen(false)}
+        onNewTransaction={() => {
+          setIsReceiptOpen(false);
+          router.refresh();
+        }}
       />
 
       {/* Modal Kartu Kasbon (Ledger Rinci Belanja & Pembayaran) */}

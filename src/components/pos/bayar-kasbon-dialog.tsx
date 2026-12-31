@@ -30,12 +30,14 @@ interface BayarKasbonDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPaymentSuccess: (receiptData: ReceiptData) => void;
+  initialKasbon?: any | null;
 }
 
 export function BayarKasbonDialog({
   open,
   onOpenChange,
   onPaymentSuccess,
+  initialKasbon = null,
 }: BayarKasbonDialogProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -60,16 +62,21 @@ export function BayarKasbonDialog({
     }
   }, []);
 
-  // Load initial list on open
+  // Load initial list on open, or langsung masuk ke form bayar jika pelanggan sudah dipilih
   useEffect(() => {
     if (open) {
-      handleSearch("");
-      setJumlahBayar(0);
       setReferensi("");
       setCatatan("");
-      setSelectedKasbon(null);
+      if (initialKasbon) {
+        setSelectedKasbon(initialKasbon);
+        setJumlahBayar(initialKasbon.saldoHutang || 0);
+      } else {
+        setSelectedKasbon(null);
+        setJumlahBayar(0);
+        handleSearch("");
+      }
     }
-  }, [open, handleSearch]);
+  }, [open, initialKasbon, handleSearch]);
 
   const handleSelect = (item: any) => {
     setSelectedKasbon(item);
