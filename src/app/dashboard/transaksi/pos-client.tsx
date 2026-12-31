@@ -1270,7 +1270,7 @@ export function POSClient({
   };
 
   return (
-    <div className="flex flex-col lg:grid lg:grid-cols-12 gap-3 lg:gap-3.5 h-full p-0.5 pb-24 lg:pb-0 relative min-h-0">
+    <div className="flex flex-col lg:grid lg:grid-cols-12 gap-3 lg:gap-3.5 h-full p-0.5 pb-32 lg:pb-0 relative min-h-0">
       {/* Mobile & Tablet Tab Switcher (< 1024px) */}
       <div className="flex lg:hidden w-full bg-muted/80 p-1 rounded-xl gap-1 shrink-0 sticky top-0 z-30 shadow-xs backdrop-blur">
         <button
@@ -2454,7 +2454,7 @@ export function POSClient({
           </div>
 
           {/* Bottom Pinned Footer: Total Tagihan & PROSES BAYAR */}
-          <div className="px-3.5 py-2 border-t shrink-0 bg-card/95 backdrop-blur z-20 space-y-1.5">
+          <div className="px-3.5 pt-2 pb-5 lg:pb-2 border-t shrink-0 bg-card/95 backdrop-blur z-20 space-y-1.5">
             <div className="flex justify-between items-baseline px-0.5">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block leading-none">
@@ -2512,7 +2512,10 @@ export function POSClient({
 
       {/* Floating Bottom Bar for Mobile & Tablet (< 1024px) when on Catalog tab */}
       {mobileTab === "catalog" && cart.length > 0 && (
-        <div className="lg:hidden fixed bottom-3 left-3 right-3 z-40 bg-foreground text-background dark:bg-zinc-900 dark:text-zinc-100 p-3 rounded-2xl shadow-2xl border flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div
+          className="lg:hidden fixed left-3 right-3 z-40 bg-foreground text-background dark:bg-zinc-900 dark:text-zinc-100 p-3 rounded-2xl shadow-2xl border flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-4 duration-200"
+          style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 32px)" }}
+        >
           <div className="min-w-0">
             <p className="text-[11px] text-muted-foreground truncate font-medium">
               {cart.reduce((a, c) => a + c.qty, 0)} pcs ({cart.length} item)
