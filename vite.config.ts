@@ -1,12 +1,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import fs from 'node:fs';
+
+const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, './package.json'), 'utf8'));
 
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   define: {
     'process.env': {},
+    __APP_VERSION__: JSON.stringify(pkg.version || '0.1.0'),
   },
   resolve: {
     alias: {

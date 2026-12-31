@@ -6,6 +6,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   build-desktop:
     strategy:
@@ -25,6 +28,21 @@ jobs:
           node-version: 22
 
       - uses: dtolnay/rust-toolchain@stable
+
+      - name: Sync version from git tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "Syncing app version to $VERSION"
+          node -e "
+            const fs = require('fs');
+            for (const f of ['package.json', 'src-tauri/tauri.conf.json']) {
+              const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+              j.version = '$VERSION';
+              fs.writeFileSync(f, JSON.stringify(j, null, 2) + '\n');
+            }
+          "
 
       - name: Install Linux Tauri dependencies
         if: matrix.platform == 'ubuntu-22.04'
@@ -67,6 +85,20 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
 
+      - name: Sync version from git tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "Syncing app version to $VERSION"
+          node -e "
+            const fs = require('fs');
+            for (const f of ['package.json', 'src-tauri/tauri.conf.json']) {
+              const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+              j.version = '$VERSION';
+              fs.writeFileSync(f, JSON.stringify(j, null, 2) + '\n');
+            }
+          "
+
       - name: Configure preinstalled Android SDK & install NDK
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -81,11 +113,18 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Init Tauri Android, icons, permissions (HTTP LAN + Camera + Bluetooth) & native bridges
+      - name: Init Tauri Android, icons, permissions (HTTP LAN + Camera + Bluetooth + In-App Update) & native bridges
         run: |
           npm run tauri -- android init --ci
           cp -rf src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
           cp src-tauri/android-src/*.kt src-tauri/gen/android/app/src/main/java/com/bagol234/mypos/
+          mkdir -p src-tauri/gen/android/app/src/main/res/xml
+          cat <<'XML' > src-tauri/gen/android/app/src/main/res/xml/updater_file_paths.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+              <cache-path name="updates" path="updates/" />
+          </paths>
+          XML
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
 
@@ -99,6 +138,22 @@ jobs:
           app = root.find("application")
           if app is not None:
               app.set(f"{{{ANDROID_NS}}}usesCleartextTraffic", "true")
+              # Dedicated FileProvider for in-app APK updates
+              existing_providers = {
+                  p.get(f"{{{ANDROID_NS}}}authorities") for p in app.findall("provider")
+              }
+              authority = "${applicationId}.updaterprovider"
+              if authority not in existing_providers:
+                  prov = ET.SubElement(app, "provider", {
+                      f"{{{ANDROID_NS}}}name": "androidx.core.content.FileProvider",
+                      f"{{{ANDROID_NS}}}authorities": authority,
+                      f"{{{ANDROID_NS}}}exported": "false",
+                      f"{{{ANDROID_NS}}}grantUriPermissions": "true",
+                  })
+                  ET.SubElement(prov, "meta-data", {
+                      f"{{{ANDROID_NS}}}name": "android.support.FILE_PROVIDER_PATHS",
+                      f"{{{ANDROID_NS}}}resource": "@xml/updater_file_paths",
+                  })
 
           existing_perms = {p.get(f"{{{ANDROID_NS}}}name") for p in root.findall("uses-permission")}
           needed = [
@@ -107,6 +162,7 @@ jobs:
               ("android.permission.BLUETOOTH_ADMIN", {"maxSdkVersion": "30"}),
               ("android.permission.BLUETOOTH_CONNECT", {}),
               ("android.permission.BLUETOOTH_SCAN", {"usesPermissionFlags": "neverForLocation"}),
+              ("android.permission.REQUEST_INSTALL_PACKAGES", {}),
           ]
           for perm, attrs in needed:
               if perm not in existing_perms:
@@ -143,16 +199,37 @@ jobs:
           PY
 
       - name: Build & sign Universal Android APK (aarch64 + armv7)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           npm run tauri -- android build --apk --target aarch64 armv7 --ci
           BT="$ANDROID_HOME/build-tools/35.0.0"
           UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)
           echo "Found APK: $UNSIGNED"
-          keytool -genkeypair -v -keystore /tmp/mypos.jks -storepass mypos123 -keypass mypos123 \
-            -alias mypos -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=MY POS, OU=Local, O=MY POS, L=ID, ST=ID, C=ID"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Using permanent release keystore from GitHub Secrets"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/mypos.jks
+            KS_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set. Generating ephemeral keystore (in-place Android update will fail across builds until a permanent keystore secret is configured)."
+            keytool -genkeypair -v -keystore /tmp/mypos.jks -storepass mypos123 -keypass mypos123 \
+              -alias mypos -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=MY POS, OU=Local, O=MY POS, L=ID, ST=ID, C=ID"
+            KS_PASS="mypos123"
+            KEY_PASS="mypos123"
+          fi
+
           "$BT/zipalign" -v -p 4 "$UNSIGNED" /tmp/aligned.apk
-          "$BT/apksigner" sign --ks /tmp/mypos.jks --ks-pass pass:mypos123 --key-pass pass:mypos123 \
+          ALIAS_ARG=""
+          if [ -n "$ANDROID_KEY_ALIAS" ]; then
+            ALIAS_ARG="--ks-key-alias $ANDROID_KEY_ALIAS"
+          fi
+          "$BT/apksigner" sign --ks /tmp/mypos.jks $ALIAS_ARG --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
             --out my-pos-android-universal.apk /tmp/aligned.apk
           ls -lh my-pos-android-universal.apk
 
@@ -162,3 +239,24 @@ jobs:
           name: my-pos-android-apk
           path: my-pos-android-universal.apk
           if-no-files-found: warn
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-desktop, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/my-pos-android-apk/*.apk
+            release-assets/my-pos-windows/*.exe
+            release-assets/my-pos-windows/*.msi
+            release-assets/my-pos-linux/*.deb
+            release-assets/my-pos-linux/*.AppImage
