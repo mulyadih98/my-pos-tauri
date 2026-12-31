@@ -1,4 +1,5 @@
 import { StoreSettings, DEFAULT_STORE_SETTINGS } from "@/types/pengaturan";
+import { printHtmlDocument } from "@/lib/android-native";
 
 export interface ReceiptItem {
   nama: string;
@@ -438,7 +439,21 @@ export function printReceiptViaIframe(
   data: PrintableReceiptData,
   settings: StoreSettings = DEFAULT_STORE_SETTINGS
 ): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
+    const htmlContent = generateThermalReceiptHtml(data, settings);
+
+    // Di Android APK, iframe.contentWindow.print() tidak berfungsi di WebView.
+    // Gunakan PrintManager native Android dengan HTML struk terisolasi.
+    const androidPrint = printHtmlDocument(htmlContent, `Struk-${data.invoice || "MYPOS"}`);
+    if (androidPrint.handled) {
+      if (androidPrint.success) {
+        resolve();
+      } else {
+        reject(new Error(androidPrint.error || "Gagal membuka dialog cetak Android."));
+      }
+      return;
+    }
+
     // Hapus iframe lama jika masih ada
     const oldIframe = document.getElementById("thermal-print-iframe");
     if (oldIframe) {
@@ -464,7 +479,6 @@ export function printReceiptViaIframe(
       return;
     }
 
-    const htmlContent = generateThermalReceiptHtml(data, settings);
     doc.open();
     doc.write(htmlContent);
     doc.close();
