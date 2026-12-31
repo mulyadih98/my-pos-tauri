@@ -291,8 +291,8 @@ async function sendBytesToPrinter(bytes: Uint8Array): Promise<void> {
  * Buat perintah ESC/POS biner untuk struk transaksi
  */
 function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings): Uint8Array {
-  const maxCols = settings.ukuranKertas === "80mm" ? 48 : 32;
-  const divider = (settings.ukuranKertas === "80mm" ? "-".repeat(48) : "-".repeat(32)) + "\n";
+  const maxCols = settings.ukuranKertas === "80mm" ? 48 : settings.ukuranKertas === "75mm" ? 42 : 32;
+  const divider = "-".repeat(maxCols) + "\n";
 
   const encoder = new TextEncoder();
   const buffer: number[] = [];
