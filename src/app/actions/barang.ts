@@ -35,7 +35,11 @@ export async function getBarangForPOS() {
   try {
     const data = await apiFetch<any[]>('/api/v1/barang');
     if (Array.isArray(data)) {
-      void saveCatalogSnapshot('catalog_barang', data).catch(() => {});
+      try {
+        await saveCatalogSnapshot('catalog_barang', data);
+      } catch {
+        // ignore cache write failure
+      }
     }
     return data;
   } catch (err) {

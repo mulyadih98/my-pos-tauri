@@ -9,6 +9,7 @@ import {
   updatePendingTransaction,
   type PendingTransaction,
 } from './offline-db';
+import { getToken } from './storage';
 import { getBarangForPOS } from '@/app/actions/barang';
 import { getActivePromos } from '@/app/actions/promo';
 import { getMembers } from '@/app/actions/member';
@@ -158,8 +159,22 @@ export function initSyncEngine() {
   syncInitialized = true;
   initNetworkMonitor();
 
+  // Pre-sync katalog POS di background saat app dibuka dalam kondisi login & online
+  // agar kasir tetap bisa langsung buka Transaksi meski belum sempat membuka halaman Transaksi sebelum offline.
+  if (getToken()) {
+    void getMeta<string>('lastCatalogSyncAt').then((lastSync) => {
+      const isStale = !lastSync || Date.now() - new Date(lastSync).getTime() > 5 * 60 * 1000;
+      if (isStale) {
+        void refreshPosCatalog();
+      }
+    });
+  }
+
   window.addEventListener('mypos:network-online', () => {
     void syncPendingTransactions({ silent: false });
+    if (getToken()) {
+      void refreshPosCatalog();
+    }
   });
 
   document.addEventListener('visibilitychange', () => {

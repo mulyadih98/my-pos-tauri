@@ -838,9 +838,8 @@ export function POSClient({
         })
       );
 
-      // Refresh data di background
-      router.refresh();
-
+      // Jangan panggil router.refresh() di sini karena shim Tauri memicu window.location.reload()
+      // yang langsung menutup modal struk sebelum kasir sempat mencetak.
       setCart([]);
       setBayar(0);
       setKasbonDp(0);
