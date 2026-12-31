@@ -1,4 +1,5 @@
-import { apiFetch } from '@/lib/api';
+import { apiFetch, isNetworkError } from '@/lib/api';
+import { getCatalogSnapshot, saveCatalogSnapshot } from '@/lib/offline-db';
 
 const notifyRefresh = () => window.dispatchEvent(new Event('mypos:refresh'));
 
@@ -19,8 +20,17 @@ export async function getPromos() {
 }
 
 export async function getActivePromos() {
-  const list = await apiFetch<Array<{ isActive?: boolean }>>('/api/v1/promo');
-  return list.filter((p) => p.isActive !== false);
+  try {
+    const list = await apiFetch<Array<{ id: string; isActive?: boolean }>>('/api/v1/promo');
+    const active = Array.isArray(list) ? list.filter((p) => p.isActive !== false) : [];
+    void saveCatalogSnapshot('catalog_promos', active).catch(() => {});
+    return active;
+  } catch (err) {
+    if (isNetworkError(err)) {
+      return getCatalogSnapshot('catalog_promos');
+    }
+    throw err;
+  }
 }
 
 export async function createPromo(payload: PromoInput) {

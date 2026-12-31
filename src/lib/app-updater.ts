@@ -1,0 +1,195 @@
+declare const __APP_VERSION__: string | undefined;
+
+const GITHUB_REPO = 'mulyadih98/my-pos-tauri';
+const RELEASES_LATEST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+
+interface AndroidUpdaterBridge {
+  isAvailable(): boolean;
+  getAppVersion(): string;
+  canInstallPackages(): boolean;
+  openInstallPermissionSettings(): boolean;
+  downloadAndInstall(apkUrl: string, versionTag: string): string;
+}
+
+export interface UpdateProgressEvent {
+  status: 'downloading' | 'installing' | 'error';
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  error?: string;
+}
+
+export interface UpdateCheckResult {
+  hasUpdate: boolean;
+  currentVersion: string;
+  latestVersion: string;
+  releaseName: string;
+  changelog: string;
+  publishedAt: string | null;
+  apkUrl: string | null;
+  apkSize: number | null;
+  releaseUrl: string;
+}
+
+function getAndroidUpdater(): AndroidUpdaterBridge | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as any).AndroidUpdater as AndroidUpdaterBridge | undefined;
+  if (bridge && typeof bridge.isAvailable === 'function' && bridge.isAvailable()) {
+    return bridge;
+  }
+  return null;
+}
+
+export function isAndroidUpdaterAvailable(): boolean {
+  return Boolean(getAndroidUpdater());
+}
+
+export function getCurrentAppVersion(): string {
+  const android = getAndroidUpdater();
+  if (android && typeof android.getAppVersion === 'function') {
+    try {
+      const v = android.getAppVersion();
+      if (v) return v;
+    } catch {
+      // fallback
+    }
+  }
+  return typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? __APP_VERSION__ : '0.1.0';
+}
+
+export function canInstallAndroidPackages(): boolean {
+  const android = getAndroidUpdater();
+  if (!android || typeof android.canInstallPackages !== 'function') return true;
+  try {
+    return android.canInstallPackages();
+  } catch {
+    return true;
+  }
+}
+
+export function openAndroidInstallSettings(): boolean {
+  const android = getAndroidUpdater();
+  if (!android || typeof android.openInstallPermissionSettings !== 'function') return false;
+  try {
+    return android.openInstallPermissionSettings();
+  } catch {
+    return false;
+  }
+}
+
+function parseSemver(version: string): number[] {
+  const clean = version.trim().replace(/^v/i, '').split('-')[0];
+  return clean.split('.').map((part) => {
+    const n = parseInt(part, 10);
+    return Number.isNaN(n) ? 0 : n;
+  });
+}
+
+/**
+ * Mengembalikan 1 jika latest > current, 0 jika sama, -1 jika latest < current.
+ */
+export function compareSemver(current: string, latest: string): number {
+  const a = parseSemver(current);
+  const b = parseSemver(latest);
+  const len = Math.max(a.length, b.length, 3);
+  for (let i = 0; i < len; i++) {
+    const av = a[i] || 0;
+    const bv = b[i] || 0;
+    if (bv > av) return 1;
+    if (bv < av) return -1;
+  }
+  return 0;
+}
+
+export async function checkForAppUpdate(): Promise<UpdateCheckResult> {
+  const currentVersion = getCurrentAppVersion();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+
+  let res: Response;
+  try {
+    res = await fetch(RELEASES_LATEST_API, {
+      headers: { Accept: 'application/vnd.github+json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+  } catch (err) {
+    const isTimeout = err instanceof DOMException && err.name === 'AbortError';
+    throw new Error(
+      isTimeout
+        ? 'Koneksi ke GitHub timeout. Pastikan perangkat terhubung ke internet.'
+        : 'Tidak dapat menghubungi GitHub. Pastikan perangkat terhubung ke internet.'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (res.status === 404) {
+    throw new Error('Belum ada rilis (GitHub Release) yang dipublikasikan.');
+  }
+  if (!res.ok) {
+    throw new Error(`Gagal memeriksa update (HTTP ${res.status}).`);
+  }
+
+  const data = (await res.json()) as {
+    tag_name?: string;
+    name?: string;
+    body?: string;
+    published_at?: string;
+    html_url?: string;
+    assets?: Array<{
+      name?: string;
+      browser_download_url?: string;
+      size?: number;
+    }>;
+  };
+
+  const latestVersion = (data.tag_name || '').replace(/^v/i, '') || currentVersion;
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+  const apkAsset =
+    assets.find((a) => a.name?.toLowerCase() === 'my-pos-android-universal.apk') ||
+    assets.find((a) => a.name?.toLowerCase().endsWith('.apk'));
+
+  return {
+    hasUpdate: compareSemver(currentVersion, latestVersion) > 0,
+    currentVersion,
+    latestVersion,
+    releaseName: data.name || `v${latestVersion}`,
+    changelog: data.body || '',
+    publishedAt: data.published_at || null,
+    apkUrl: apkAsset?.browser_download_url || null,
+    apkSize: typeof apkAsset?.size === 'number' ? apkAsset.size : null,
+    releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases`,
+  };
+}
+
+export function startAndroidApkUpdate(
+  apkUrl: string,
+  versionTag: string
+): { success: boolean; needsPermission?: boolean; error?: string } {
+  const android = getAndroidUpdater();
+  if (!android) {
+    return { success: false, error: 'Fitur install langsung hanya tersedia di aplikasi Android.' };
+  }
+  try {
+    const raw = android.downloadAndInstall(apkUrl, versionTag);
+    return JSON.parse(raw);
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Gagal memulai update Android.',
+    };
+  }
+}
+
+export function subscribeUpdateProgress(
+  listener: (event: UpdateProgressEvent) => void
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (e: Event) => {
+    const detail = (e as CustomEvent<UpdateProgressEvent>).detail;
+    if (detail) listener(detail);
+  };
+  window.addEventListener('mypos:update-progress', handler);
+  return () => window.removeEventListener('mypos:update-progress', handler);
+}

@@ -785,6 +785,9 @@ export function POSClient({
       }
 
       playSuccessChime();
+      if (result.offline) {
+        toast.info(`Transaksi ${result.invoice} disimpan offline & menunggu sinkronisasi.`);
+      }
 
       setReceiptData({
         invoice: result.invoice,

@@ -1,4 +1,8 @@
-import { apiFetch } from '@/lib/api';
+import { apiFetch, ApiError, isNetworkError } from '@/lib/api';
+import { getNetworkState } from '@/lib/network';
+import { decrementLocalBarangStock, enqueuePendingTransaction } from '@/lib/offline-db';
+import { getStoredUser } from '@/lib/storage';
+import { generateId } from '@/lib/utils';
 
 const notifyRefresh = () => window.dispatchEvent(new Event('mypos:refresh'));
 
@@ -24,9 +28,26 @@ export type CreateTransaksiResult =
       success: true;
       invoice: string;
       kasirNama?: string;
+      offline?: boolean;
       data: Record<string, unknown>;
+      kasbonInfo?: {
+        namaPelanggan?: string;
+        tambahHutang?: number;
+        potongKembalian?: number;
+        saldoAkhir?: number;
+        jatuhTempo?: string | Date | null;
+      };
     }
   | { success: false; error: string };
+
+function generateOfflineInvoice(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(
+    now.getHours()
+  )}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const rand = String(Math.floor(1000 + Math.random() * 9000));
+  return `INV-OFF-${stamp}-${rand}`;
+}
 
 export async function createTransaksi(payload: {
   subtotal?: number;
@@ -48,19 +69,106 @@ export async function createTransaksi(payload: {
   potongKembalianKasbonId?: string;
   potongKembalianJumlah?: number;
 }): Promise<CreateTransaksiResult> {
+  const clientTxId = generateId();
+  const now = new Date();
+  const createdAt = now.toISOString();
+  const storedUser = getStoredUser();
+  const fallbackKasir = storedUser?.nama || storedUser?.username || 'Kasir';
+
+  const isKasbonTx =
+    payload.metodePembayaran === 'HUTANG' ||
+    payload.bayar < payload.total ||
+    (payload.potongKembalianJumlah ?? 0) > 0 ||
+    (payload.potongKembalian ?? 0) > 0;
+
+  const saveOffline = async (): Promise<CreateTransaksiResult> => {
+    if (isKasbonTx) {
+      return {
+        success: false,
+        error:
+          'Transaksi kasbon / potong kembalian memerlukan koneksi server. Hubungkan ke server terlebih dahulu.',
+      };
+    }
+
+    const offlineInvoice = generateOfflineInvoice(now);
+    const queuedPayload = {
+      ...payload,
+      clientTxId,
+      invoice: offlineInvoice,
+      createdAt,
+    };
+
+    try {
+      await enqueuePendingTransaction({
+        clientTxId,
+        invoice: offlineInvoice,
+        createdAt,
+        kasirNama: fallbackKasir,
+        total: payload.total,
+        metodePembayaran: payload.metodePembayaran || 'TUNAI',
+        itemCount: payload.items.reduce((acc, it) => acc + it.qty, 0),
+        payload: queuedPayload,
+        status: 'PENDING',
+        retryCount: 0,
+        updatedAt: createdAt,
+      });
+
+      await decrementLocalBarangStock(
+        payload.items.map((it) => ({
+          barangId: it.barangId,
+          qty: it.qty,
+          konversi: it.konversi,
+        }))
+      ).catch(() => {});
+
+      return {
+        success: true,
+        invoice: offlineInvoice,
+        kasirNama: fallbackKasir,
+        offline: true,
+        data: queuedPayload,
+      };
+    } catch (dbErr) {
+      return {
+        success: false,
+        error:
+          dbErr instanceof Error
+            ? `Gagal menyimpan transaksi offline: ${dbErr.message}`
+            : 'Gagal menyimpan transaksi offline',
+      };
+    }
+  };
+
+  // Jika sudah diketahui offline, langsung simpan lokal tanpa menunggu timeout fetch
+  if (!getNetworkState().isOnline) {
+    return saveOffline();
+  }
+
   try {
     const res = await apiFetch<any>('/api/v1/transaksi', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        clientTxId,
+        createdAt,
+      }),
     });
     notifyRefresh();
     return {
       success: true,
       invoice: res.invoice || res.data?.invoice || '',
-      kasirNama: res.kasirNama || '',
+      kasirNama: res.kasirNama || fallbackKasir,
+      offline: false,
       data: res.data || res,
+      kasbonInfo: res.kasbonInfo,
     };
   } catch (err) {
+    if (isNetworkError(err)) {
+      return saveOffline();
+    }
+    if (err instanceof ApiError) {
+      return { success: false, error: err.message };
+    }
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Gagal menyimpan transaksi',
