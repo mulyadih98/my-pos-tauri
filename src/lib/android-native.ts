@@ -2,6 +2,7 @@ interface AndroidNativeBridge {
   isAvailable(): boolean;
   saveBase64File(filename: string, mimeType: string, b64: string): string;
   printPage(jobName: string): string;
+  printHtml?(htmlContent: string, jobName: string): string;
 }
 
 function getAndroidNative(): AndroidNativeBridge | null {
@@ -77,4 +78,33 @@ export function printCurrentPage(jobName: string): { success: boolean; error?: s
 
   window.print();
   return { success: true };
+}
+
+/**
+ * Cetak dokumen HTML terisolasi (mis. struk thermal) lewat Android PrintManager native.
+ * Mengembalikan handled: false jika bukan di APK Android (supaya lanjut fallback iframe).
+ */
+export function printHtmlDocument(
+  htmlContent: string,
+  jobName: string
+): { handled: boolean; success: boolean; error?: string } {
+  const android = getAndroidNative();
+  if (android && typeof android.printHtml === "function") {
+    try {
+      const raw = android.printHtml(htmlContent, jobName);
+      const parsed = JSON.parse(raw) as { success?: boolean; error?: string };
+      return {
+        handled: true,
+        success: Boolean(parsed.success),
+        error: parsed.error,
+      };
+    } catch (err: any) {
+      return {
+        handled: true,
+        success: false,
+        error: err?.message || "Gagal membuka dialog cetak Android.",
+      };
+    }
+  }
+  return { handled: false, success: false };
 }

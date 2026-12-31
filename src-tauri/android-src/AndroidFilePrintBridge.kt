@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -19,6 +20,7 @@ class AndroidFilePrintBridge(
     private val activity: Activity,
     private val webView: WebView
 ) {
+    private var activePrintWebView: WebView? = null
     @JavascriptInterface
     fun isAvailable(): Boolean = true
 
@@ -80,6 +82,34 @@ class AndroidFilePrintBridge(
             JSONObject()
                 .put("success", false)
                 .put("error", e.message ?: "Gagal membuka dialog cetak Android.")
+                .toString()
+        }
+    }
+
+    @JavascriptInterface
+    fun printHtml(htmlContent: String, jobName: String): String {
+        return try {
+            val title = jobName.ifBlank { "MY POS Struk" }
+            activity.runOnUiThread {
+                val printWebView = WebView(activity)
+                activePrintWebView = printWebView
+                printWebView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        val printManager =
+                            activity.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                        if (printManager != null && view != null) {
+                            val adapter = view.createPrintDocumentAdapter(title)
+                            printManager.print(title, adapter, PrintAttributes.Builder().build())
+                        }
+                    }
+                }
+                printWebView.loadDataWithBaseURL(null, htmlContent, "text/html", "UTF-8", null)
+            }
+            JSONObject().put("success", true).toString()
+        } catch (e: Exception) {
+            JSONObject()
+                .put("success", false)
+                .put("error", e.message ?: "Gagal membuka dialog cetak struk Android.")
                 .toString()
         }
     }
