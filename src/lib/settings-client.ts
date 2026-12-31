@@ -19,6 +19,8 @@ export function getLocalStoreSettings(defaultFromDb?: StoreSettings): StoreSetti
         ukuranKertas: parsed.ukuranKertas || defaultFromDb?.ukuranKertas || DEFAULT_STORE_SETTINGS.ukuranKertas,
         itemLineSpacing: parsed.itemLineSpacing || defaultFromDb?.itemLineSpacing || DEFAULT_STORE_SETTINGS.itemLineSpacing,
         receiptFontSize: parsed.receiptFontSize || defaultFromDb?.receiptFontSize || DEFAULT_STORE_SETTINGS.receiptFontSize,
+        receiptFontFamily: parsed.receiptFontFamily || defaultFromDb?.receiptFontFamily || DEFAULT_STORE_SETTINGS.receiptFontFamily,
+        receiptFontWeight: parsed.receiptFontWeight || defaultFromDb?.receiptFontWeight || DEFAULT_STORE_SETTINGS.receiptFontWeight,
         confirmItemQtyDialog: parsed.confirmItemQtyDialog !== undefined ? parsed.confirmItemQtyDialog : (defaultFromDb?.confirmItemQtyDialog !== undefined ? defaultFromDb.confirmItemQtyDialog : DEFAULT_STORE_SETTINGS.confirmItemQtyDialog),
         uiFontSize: parsed.uiFontSize || defaultFromDb?.uiFontSize || DEFAULT_STORE_SETTINGS.uiFontSize,
         uiFontWeight: parsed.uiFontWeight || defaultFromDb?.uiFontWeight || DEFAULT_STORE_SETTINGS.uiFontWeight,

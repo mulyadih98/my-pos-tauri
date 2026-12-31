@@ -315,12 +315,13 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
     for (const b of encoded) buffer.push(b);
   };
 
-  // Helper mode font body sesuai pengaturan receiptFontSize
+  // Helper mode font body sesuai pengaturan receiptFontSize & receiptFontWeight
+  const isBodyBold = settings.receiptFontWeight === "bold" || receiptFont === "lg";
   const applyBodyFont = () => {
     if (receiptFont === "sm") {
       addBytes(0x1B, 0x4D, 0x01); // Font B (kecil)
       addBytes(0x1B, 0x21, 0x01); // Font B normal
-      addBytes(0x1B, 0x45, 0x00); // Bold off
+      addBytes(0x1B, 0x45, isBodyBold ? 0x01 : 0x00);
     } else if (receiptFont === "lg") {
       addBytes(0x1B, 0x4D, 0x00); // Font A
       addBytes(0x1B, 0x21, 0x00); // Normal size
@@ -328,11 +329,11 @@ function buildEscPosReceipt(data: PrintableReceiptData, settings: StoreSettings)
     } else if (receiptFont === "xl") {
       addBytes(0x1B, 0x4D, 0x00); // Font A
       addBytes(0x1B, 0x21, 0x10); // Double-height (tinggi 2x)
-      addBytes(0x1B, 0x45, 0x00);
+      addBytes(0x1B, 0x45, isBodyBold ? 0x01 : 0x00);
     } else {
       addBytes(0x1B, 0x4D, 0x00); // Font A normal
       addBytes(0x1B, 0x21, 0x00);
-      addBytes(0x1B, 0x45, 0x00);
+      addBytes(0x1B, 0x45, isBodyBold ? 0x01 : 0x00);
     }
   };
 

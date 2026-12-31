@@ -81,7 +81,7 @@ export function generateThermalReceiptHtml(
 
   const formattedDate = formatReceiptDate(data.date);
 
-  // Lebar kontainer: 58mm -> 48mm, 75mm -> 65mm, 80mm -> 72mm
+  // Lebar area cetak aktual driver printer thermal: 58mm -> 48mm, 75mm -> 65mm, 80mm -> 72mm
   const printWidth = width === "58mm" ? "48mm" : width === "75mm" ? "65mm" : "72mm";
   const fontScaleOffset =
     settings.receiptFontSize === "sm"
@@ -100,6 +100,17 @@ export function generateThermalReceiptHtml(
   const detailSize = `${Math.max(8.5, baseFontPx - 1.5)}px`;
   const grandTotalSize = `${baseFontPx + 2}px`;
   const footerSize = `${Math.max(8.5, baseFontPx - 1.5)}px`;
+
+  const receiptFontCss =
+    settings.receiptFontFamily === "sans"
+      ? "'Arial', 'Helvetica Neue', 'Segoe UI', Tahoma, sans-serif"
+      : settings.receiptFontFamily === "consolas"
+      ? "'Consolas', 'Lucida Console', 'DejaVu Sans Mono', monospace"
+      : settings.receiptFontFamily === "condensed"
+      ? "'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', Arial, sans-serif"
+      : "'Courier New', Courier, monospace";
+  const bodyFontWeight = settings.receiptFontWeight === "bold" ? "700" : "500";
+  const strongFontWeight = settings.receiptFontWeight === "bold" ? "900" : "700";
 
   // Pengaturan jarak baris belanja
   let itemMargin = "6px 0 7px 0";
@@ -167,16 +178,18 @@ export function generateThermalReceiptHtml(
             padding: 0 !important;
             background: #ffffff !important;
             color: #000000 !important;
-            font-family: 'Courier New', Courier, monospace, 'Lucida Console' !important;
+            font-family: ${receiptFontCss} !important;
             font-size: ${fontSize};
-            line-height: 1.25;
-            font-weight: 600;
-            width: ${width};
+            line-height: 1.3;
+            font-weight: ${bodyFontWeight};
+            font-variant-numeric: tabular-nums;
+            width: ${printWidth};
+            max-width: 100%;
           }
           .receipt-container {
-            width: ${printWidth};
-            margin: 0 auto;
-            padding: 2mm 1mm 4mm 1mm;
+            width: 100%;
+            margin: 0;
+            padding: 2mm 1.5mm 4mm 1.5mm;
           }
           .text-center { text-align: center; }
           .text-right { text-align: right; }
@@ -184,7 +197,7 @@ export function generateThermalReceiptHtml(
             font-size: ${titleSize};
             font-weight: 900;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             margin: 0 0 2px 0;
           }
           .store-info {
@@ -192,16 +205,18 @@ export function generateThermalReceiptHtml(
             margin: 1px 0;
           }
           .divider {
-            text-align: center;
-            letter-spacing: -1px;
-            margin: 3px 0;
-            white-space: nowrap;
+            border-top: 1px dashed #000000;
+            height: 0;
+            margin: 5px 0;
+            width: 100%;
+            font-size: 0;
+            line-height: 0;
             overflow: hidden;
-            font-weight: 900;
           }
           .meta-row {
             display: flex;
             justify-content: space-between;
+            gap: 6px;
             font-size: ${metaSize};
             margin-bottom: 2px;
           }
@@ -214,19 +229,24 @@ export function generateThermalReceiptHtml(
           .item-header {
             display: flex;
             justify-content: space-between;
-            font-weight: 700;
+            align-items: flex-start;
+            gap: 8px;
+            font-weight: ${strongFontWeight};
           }
           .item-name {
+            flex: 1 1 auto;
+            min-width: 0;
             word-break: break-word;
-            padding-right: 4px;
           }
           .item-subtotal {
+            flex: 0 0 auto;
             white-space: nowrap;
             text-align: right;
           }
           .item-detail {
             display: flex;
             justify-content: space-between;
+            gap: 6px;
             font-size: ${detailSize};
             margin-top: ${detailMarginTop};
           }
@@ -239,7 +259,13 @@ export function generateThermalReceiptHtml(
           .total-row {
             display: flex;
             justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
             margin: 2px 0;
+          }
+          .total-row span:last-child {
+            white-space: nowrap;
+            text-align: right;
           }
           .grand-total {
             font-size: ${grandTotalSize};

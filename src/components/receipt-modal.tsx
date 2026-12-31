@@ -236,8 +236,16 @@ export function ReceiptModal({
                 : "max-w-[340px]"
             }`}
             style={{
-              fontFamily: "'Courier New', Courier, monospace",
+              fontFamily:
+                storeSettings.receiptFontFamily === "sans"
+                  ? "'Arial', 'Helvetica Neue', 'Segoe UI', sans-serif"
+                  : storeSettings.receiptFontFamily === "consolas"
+                  ? "'Consolas', 'Lucida Console', monospace"
+                  : storeSettings.receiptFontFamily === "condensed"
+                  ? "'Arial Narrow', 'Roboto Condensed', Arial, sans-serif"
+                  : "'Courier New', Courier, monospace",
               color: "#000000",
+              fontWeight: storeSettings.receiptFontWeight === "bold" ? 700 : 500,
               fontSize:
                 storeSettings.receiptFontSize === "sm"
                   ? "9.5px"

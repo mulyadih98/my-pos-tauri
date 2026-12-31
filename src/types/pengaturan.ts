@@ -6,8 +6,10 @@ export interface StoreSettings {
   ukuranKertas: "58mm" | "75mm" | "80mm";
   // Pengaturan Jarak Baris Item Struk Belanja
   itemLineSpacing?: "compact" | "normal" | "loose";
-  // Pengaturan Ukuran Font Struk Cetak
+  // Pengaturan Ukuran, Gaya & Ketebalan Font Struk Cetak
   receiptFontSize?: "sm" | "md" | "lg" | "xl";
+  receiptFontFamily?: "mono" | "consolas" | "sans" | "condensed";
+  receiptFontWeight?: "normal" | "bold";
   // Dialog Pilihan Kuantitas & Satuan saat Input Barang
   confirmItemQtyDialog?: boolean;
   // Pengaturan Layar Kasir (UI) Lokal Perangkat
@@ -24,6 +26,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   ukuranKertas: "58mm",
   itemLineSpacing: "normal",
   receiptFontSize: "md",
+  receiptFontFamily: "mono",
+  receiptFontWeight: "normal",
   confirmItemQtyDialog: true,
   uiFontSize: "md",
   uiFontWeight: "normal",

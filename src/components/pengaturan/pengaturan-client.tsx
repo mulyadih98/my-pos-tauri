@@ -191,8 +191,16 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
             : "max-w-[360px]"
         }`}
         style={{
-          fontFamily: "'Courier New', Courier, monospace",
+          fontFamily:
+            settings.receiptFontFamily === "sans"
+              ? "'Arial', 'Helvetica Neue', 'Segoe UI', sans-serif"
+              : settings.receiptFontFamily === "consolas"
+              ? "'Consolas', 'Lucida Console', monospace"
+              : settings.receiptFontFamily === "condensed"
+              ? "'Arial Narrow', 'Roboto Condensed', Arial, sans-serif"
+              : "'Courier New', Courier, monospace",
           color: "#000000",
+          fontWeight: settings.receiptFontWeight === "bold" ? 700 : 500,
           fontSize:
             settings.receiptFontSize === "sm"
               ? "9.5px"
@@ -593,6 +601,73 @@ export function PengaturanClient({ defaultSettings }: { defaultSettings: StoreSe
                               )}
                             </div>
                             <p className="text-[11px] text-muted-foreground mt-1">{opt.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Gaya & Ketebalan Font Struk Cetak */}
+                  <div className="space-y-3 pt-2 border-t">
+                    <div className="flex items-center justify-between">
+                      <Label className="font-semibold text-sm">Gaya Font Struk Cetak</Label>
+                      <span className="text-xs text-muted-foreground font-mono">Print Font Style</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {[
+                        { id: "mono" as const, label: "Courier Klasik", desc: "Standar struk kasir" },
+                        { id: "consolas" as const, label: "POS Tegas", desc: "Consolas / kotak rapi" },
+                        { id: "sans" as const, label: "Sans Modern", desc: "Arial / bersih & tajam" },
+                        { id: "condensed" as const, label: "Narrow Rapat", desc: "Muat nama panjang" },
+                      ].map((opt) => {
+                        const isSelected = (settings.receiptFontFamily || "mono") === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setSettings({ ...settings, receiptFontFamily: opt.id })}
+                            className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                              isSelected
+                                ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
+                                : "border-border hover:bg-muted/50"
+                            }`}
+                          >
+                            <div className="font-bold flex items-center gap-1.5 text-xs">
+                              <span>{opt.label}</span>
+                              {isSelected && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-primary ml-auto shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-1">{opt.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      {[
+                        { id: "normal" as const, label: "Ketebalan Normal", desc: "Standar harian" },
+                        { id: "bold" as const, label: "Tebal / Gelap (Bold)", desc: "Lebih pekat di thermal" },
+                      ].map((opt) => {
+                        const isSelected = (settings.receiptFontWeight || "normal") === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setSettings({ ...settings, receiptFontWeight: opt.id })}
+                            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                              isSelected
+                                ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
+                                : "border-border hover:bg-muted/50"
+                            }`}
+                          >
+                            <div className="font-bold flex items-center gap-1.5 text-xs">
+                              <span>{opt.label}</span>
+                              {isSelected && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-primary ml-auto shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">{opt.desc}</p>
                           </button>
                         );
                       })}
