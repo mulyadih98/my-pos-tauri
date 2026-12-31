@@ -31,19 +31,36 @@ export async function searchKasbonForPOS(query: string) {
 
 export async function bayarKasbonLangsung(payload: {
   kasbonId: string;
-  jumlah: number;
+  jumlah?: number;
+  jumlahBayar?: number;
   metodePembayaran?: string;
+  metode?: string;
+  referensi?: string;
   catatan?: string;
 }) {
   try {
-    const data = await apiFetch(`/api/v1/kasbon/${payload.kasbonId}/bayar`, {
+    const jumlah = Number(payload.jumlah ?? payload.jumlahBayar ?? 0);
+    const metodePembayaran = payload.metodePembayaran || payload.metode || 'TUNAI';
+    const noteParts: string[] = [];
+    if (payload.referensi?.trim()) noteParts.push(`Ref: ${payload.referensi.trim()}`);
+    if (payload.catatan?.trim()) noteParts.push(payload.catatan.trim());
+    const catatan = noteParts.length > 0 ? noteParts.join(' | ') : undefined;
+
+    const data = await apiFetch<any>(`/api/v1/kasbon/${payload.kasbonId}/bayar`, {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        jumlah,
+        metodePembayaran,
+        catatan,
+      }),
     });
     notifyRefresh();
-    return { success: true, data };
+    return { success: true as const, data };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : 'Gagal membayar kasbon' };
+    return {
+      success: false as const,
+      error: err instanceof Error ? err.message : 'Gagal membayar kasbon',
+    };
   }
 }
 

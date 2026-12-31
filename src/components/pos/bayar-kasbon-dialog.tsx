@@ -95,44 +95,61 @@ export function BayarKasbonDialog({
       return;
     }
 
+    const saldoSebelum = Number(selectedKasbon.saldoHutang || 0);
+    const bayarEfektif = Math.min(jumlahBayar, saldoSebelum);
+    if (bayarEfektif <= 0) {
+      toast.error("Pelanggan ini sudah tidak memiliki saldo hutang.");
+      playErrorSound();
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const res = await bayarKasbonLangsung({
         kasbonId: selectedKasbon.id,
-        jumlahBayar,
-        metode,
+        jumlah: bayarEfektif,
+        metodePembayaran: metode,
         referensi: referensi.trim() || undefined,
         catatan: catatan.trim() || undefined,
       });
 
       if (res.success && res.data) {
+        const payData = res.data as any;
+        const bayarBersih = Number(payData.bayarBersih ?? payData.jumlah ?? bayarEfektif);
+        const saldoSesudah = Number(payData.saldoSesudah ?? Math.max(0, saldoSebelum - bayarBersih));
+        const namaPelanggan = payData.namaPelanggan || selectedKasbon.namaPelanggan || "Pelanggan";
+        const noPembayaran = payData.noPembayaran || `PAY-${Date.now()}`;
+
         playSuccessChime();
         toast.success(
-          `Pembayaran kasbon "${res.data.namaPelanggan}" sebesar Rp ${res.data.bayarBersih.toLocaleString(
+          `Pembayaran kasbon "${namaPelanggan}" sebesar Rp ${bayarBersih.toLocaleString(
             "id-ID"
           )} berhasil dicatat!`
         );
 
         // Format data struk bukti tanda terima
         const receipt: ReceiptData = {
-          invoice: res.data.noPembayaran,
-          total: res.data.bayarBersih,
-          bayar: res.data.bayarBersih,
-          kembali: 0,
+          invoice: noPembayaran,
+          total: bayarBersih,
+          bayar: bayarBersih,
+          kembali: Math.max(0, jumlahBayar - bayarBersih),
           metodePembayaran: metode,
           referensiPembayaran: referensi.trim() || null,
           date: new Date(),
           catatan: catatan.trim() || null,
           receiptType: "PEMBAYARAN_KASBON",
-          namaPelanggan: res.data.namaPelanggan,
-          saldoHutangSebelum: res.data.saldoSebelum,
-          saldoHutangAkhir: res.data.saldoSesudah,
-          kasirNama: res.data.kasirNama || "Kasir",
+          namaPelanggan,
+          saldoHutangSebelum: Number(payData.saldoSebelum ?? saldoSebelum),
+          saldoHutangAkhir: saldoSesudah,
+          kasirNama: payData.kasirNama || "Kasir",
           items: [],
         };
 
         onOpenChange(false);
         onPaymentSuccess(receipt);
+      } else {
+        playErrorSound();
+        toast.error(res.error || "Gagal mencatat pembayaran kasbon.");
       }
     } catch (err: any) {
       playErrorSound();
